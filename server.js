@@ -34,7 +34,7 @@ function join(s,id,reply){
  if(r.players.size>=r.capacity)return reply({error:"Room is full"});
  if(s.roomId){const old=rooms.get(s.roomId);s.leave(s.roomId);if(old){old.players.delete(s.id);publishRoom(s.roomId,old)}}
  const counts=[0,0];for(const p of r.players.values())counts[p.team]++;
- const team=counts[0]<=counts[1]?0:1;
+ const team=counts[0]<counts[1]?0:1;
  s.join(id);s.roomId=id;s.lastAttackAt=0;
  const p={id:s.id,userId:s.user.id,name:s.user.name,team,x:team===0?-2:2,z:(r.players.size%3)*2-2,hp:100,maxHp:100,alive:true};
  r.players.set(s.id,p);reply({ok:true,roomId:id,capacity:r.capacity,players:roomSnapshot(r)});
