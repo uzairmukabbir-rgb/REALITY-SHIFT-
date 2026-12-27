@@ -82,7 +82,7 @@ function createWeaponModel(name){
 function setRemoteWeapon(player,name){
  if(!player?.userData.weaponAnchor||!weaponCatalog.some(x=>x[0]===name))return;
  if(player.userData.weaponModel)player.userData.weaponAnchor.remove(player.userData.weaponModel);
- const model=createWeaponModel(name);player.userData.weaponAnchor.add(model);player.userData.weaponModel=model;player.userData.currentWeapon=name;
+ const model=createWeaponModel(name);if(name!=="OWNER BAN HAMMER")model.position.set(0,.12,.04);model.scale.setScalar(name==="OWNER BAN HAMMER"?.82:.9);player.userData.weaponAnchor.add(model);player.userData.weaponModel=model;player.userData.currentWeapon=name;
 }
 function syncFirstPersonWeapon(){
  if(!camera||!currentWeapon)return;
