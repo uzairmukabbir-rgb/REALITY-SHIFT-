@@ -18,8 +18,8 @@
     "pg": "^8.13.1"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
-    "electron-builder": "^26.0.12",
+    "electron": "22.3.27",
+    "electron-builder": "24.13.3",
     "@capacitor/cli": "^7.4.3",
     "typescript": "^5.8.3"
   },
@@ -41,7 +41,7 @@
         {
           "target": "nsis",
           "arch": [
-            "x64"
+            "ia32"
           ]
         }
       ]
