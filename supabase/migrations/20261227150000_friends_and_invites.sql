@@ -5,7 +5,7 @@ create table if not exists public.friend_requests (
   status text not null default 'pending' check (status in ('pending','accepted','declined')),
   created_at timestamptz not null default now(),
   responded_at timestamptz,
-  constraint friend_requests_not_self check (sender_id <> receiver_id),
+  constraint friend_requests_not_self check (sender_id <> receiver_id)
 );
 create unique index if not exists friend_requests_one_pending_pair_idx on public.friend_requests(sender_id,receiver_id) where status='pending';
 create index if not exists friend_requests_receiver_status_idx on public.friend_requests(receiver_id,status,created_at desc);
