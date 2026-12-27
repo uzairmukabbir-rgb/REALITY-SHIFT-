@@ -52,4 +52,5 @@ function addNameTag(group,label){const canvas=document.createElement("canvas");c
 const world=el("worldChoice").value;scene.background.set(world==="future"?0x07152a:world==="lost"?0x2a2018:0x190d32);renderer.render(scene,camera)}
 addEventListener("keydown",e=>keys[e.key]=true);addEventListener("keyup",e=>keys[e.key]=false);document.querySelectorAll("[data-k]").forEach(b=>{const k=b.dataset.k;b.onpointerdown=e=>{e.preventDefault();keys[k]=true};["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
 supabase.auth.getSession().then(({data:{session}})=>{if(session){token=session.access_token;enter().catch(err=>{el("msg").textContent=err.message})}else mode(false)});
-</script></body></html>
+</script><script type="module" src="/social.js"></script>
+</body></html>
