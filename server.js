@@ -1,9 +1,14 @@
 const express=require("express"),http=require("http"),path=require("path"),fs=require("fs"),crypto=require("crypto"),bcrypt=require("bcryptjs"),jwt=require("jsonwebtoken");
 const {Server}=require("socket.io");
 const app=express(),server=http.createServer(app),io=new Server(server);
-const PORT=process.env.PORT||3000,JWT_SECRET=process.env.JWT_SECRET,OWNER_EMAIL=(process.env.OWNER_EMAIL||"uzair.mukabir@gmail.com").toLowerCase(),OWNER_SETUP_KEY=process.env.OWNER_SETUP_KEY;
-if(!JWT_SECRET){console.error("Set JWT_SECRET before starting.");process.exit(1)}
-const dir=path.join(__dirname,"data"),dbFile=path.join(dir,"users.json");fs.mkdirSync(dir,{recursive:true});if(!fs.existsSync(dbFile))fs.writeFileSync(dbFile,'{"users":[]}');
+const PORT=process.env.PORT||3000,OWNER_EMAIL=(process.env.OWNER_EMAIL||"uzair.mukabir@gmail.com").toLowerCase(),OWNER_SETUP_KEY=process.env.OWNER_SETUP_KEY;
+const dir=path.join(__dirname,"data"),dbFile=path.join(dir,"users.json"),secretFile=path.join(dir,"jwt-secret.txt");
+fs.mkdirSync(dir,{recursive:true});
+// Keep the signing key stable across local restarts so existing login tokens remain valid.
+let JWT_SECRET=process.env.JWT_SECRET;
+if(!JWT_SECRET){if(fs.existsSync(secretFile))JWT_SECRET=fs.readFileSync(secretFile,"utf8").trim();else{JWT_SECRET=crypto.randomBytes(48).toString("hex");fs.writeFileSync(secretFile,JWT_SECRET,{mode:0o600,flag:"wx"});}}
+if(!JWT_SECRET){console.error("JWT_SECRET is empty.");process.exit(1)}
+if(!fs.existsSync(dbFile))fs.writeFileSync(dbFile,'{"users":[]}',{mode:0o600});
 const read=()=>JSON.parse(fs.readFileSync(dbFile,"utf8")),write=db=>{const t=dbFile+".tmp";fs.writeFileSync(t,JSON.stringify(db,null,2),{mode:0o600});fs.renameSync(t,dbFile)};
 const safe=u=>({id:u.id,name:u.name,email:u.email,role:u.role,banned:!!u.banned,banReason:u.banReason||""}),token=u=>jwt.sign({sub:u.id},JWT_SECRET,{expiresIn:"7d"});
 function auth(req,res,next){try{const d=jwt.verify((req.headers.authorization||"").replace(/^Bearer\s+/i,""),JWT_SECRET),u=read().users.find(x=>x.id===d.sub);if(!u)return res.status(403).json({error:"Account unavailable"});if(u.banned)return res.status(403).json({error:"Account banned",banReason:u.banReason||"No reason provided"});req.user=u;next()}catch{return res.status(401).json({error:"Please log in again"})}}
