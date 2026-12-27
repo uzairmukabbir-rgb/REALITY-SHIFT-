@@ -80,8 +80,7 @@ Deno.serve(async(req:Request)=>{
     const {data:friend}=await admin.from("friendships").select("user_a").eq("user_a",a).eq("user_b",b).maybeSingle();
     if(!friend) return json({error:"You can invite friends only"},403);
     const roomId=String(body.roomId||"").trim().toUpperCase();
-    const {data:room}=await admin.from("game_rooms").select("id").eq("id",roomId).maybeSingle();
-    if(!room) return json({error:"Room not found"},404);
+    if(!/^[A-Z0-9]{3,12}$/.test(roomId)) return json({error:"Enter a valid room code"},400);
     const {error}=await admin.from("game_invites").insert({sender_id:user.id,recipient_id:targetId,room_id:roomId});
     if(error) return json({error:"Could not send invite"},500);
     return json({ok:true});
