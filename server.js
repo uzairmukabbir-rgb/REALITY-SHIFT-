@@ -5,8 +5,9 @@ const PORT=process.env.PORT||3000,OWNER_EMAIL=(process.env.OWNER_EMAIL||"uzair.m
 const dir=path.join(__dirname,"data"),dbFile=path.join(dir,"users.json"),secretFile=path.join(dir,"jwt-secret.txt");
 fs.mkdirSync(dir,{recursive:true});
 // Keep the signing key stable across local restarts so existing login tokens remain valid.
-let JWT_SECRET=process.env.JWT_SECRET;
-if(!JWT_SECRET){if(fs.existsSync(secretFile))JWT_SECRET=fs.readFileSync(secretFile,"utf8").trim();else{JWT_SECRET=crypto.randomBytes(48).toString("hex");fs.writeFileSync(secretFile,JWT_SECRET,{mode:0o600,flag:"wx"});}}
+let JWT_SECRET;
+if(fs.existsSync(secretFile)){JWT_SECRET=fs.readFileSync(secretFile,"utf8").trim();}
+else{JWT_SECRET=process.env.JWT_SECRET||crypto.randomBytes(48).toString("hex");fs.writeFileSync(secretFile,JWT_SECRET,{mode:0o600,flag:"wx"});}
 if(!JWT_SECRET){console.error("JWT_SECRET is empty.");process.exit(1)}
 if(!fs.existsSync(dbFile))fs.writeFileSync(dbFile,'{"users":[]}',{mode:0o600});
 const read=()=>JSON.parse(fs.readFileSync(dbFile,"utf8")),write=db=>{const t=dbFile+".tmp";fs.writeFileSync(t,JSON.stringify(db,null,2),{mode:0o600});fs.renameSync(t,dbFile)};
