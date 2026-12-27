@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "desktop": "electron .",
-    "build:windows": "electron-builder --win nsis --publish never"
+    "build:windows": "electron-builder --win nsis --ia32 --publish never"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
