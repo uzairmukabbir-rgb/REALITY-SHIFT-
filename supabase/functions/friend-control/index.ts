@@ -19,6 +19,7 @@ Deno.serve(async(req:Request)=>{
   let body:Record<string,unknown>; try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
   const action=String(body.action||"");
   const targetId=String(body.targetId||"");
+  const targetIsActive=async(id:string)=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return false; const {data,error}=await admin.from("profiles").select("id,banned").eq("id",id).maybeSingle(); return !error && !!data && data.banned===false;};
   if(action==="searchPlayers"){
     const q=String(body.query||"").trim().replace(/[%_]/g,"").slice(0,24);
     if(q.length<2) return json({players:[]});
@@ -44,6 +45,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="sendRequest"){
     if(!targetId||targetId===user.id) return json({error:"Choose another player"},400);
+    if(!await targetIsActive(targetId)) return json({error:"That player is unavailable"},404);
     const {data:existing}=await admin.from("friendships").select("user_a").eq("user_a",pair(user.id,targetId)[0]).eq("user_b",pair(user.id,targetId)[1]).maybeSingle();
     if(existing) return json({error:"Already friends"},409);
     const {data:reverse}=await admin.from("friend_requests").select("id").eq("sender_id",targetId).eq("receiver_id",user.id).eq("status","pending").maybeSingle();
@@ -69,6 +71,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="removeFriend"){
     if(!targetId||targetId===user.id) return json({error:"Invalid friend"},400);
+    if(!await targetIsActive(targetId)) return json({error:"That player is unavailable"},404);
     const [a,b]=pair(user.id,targetId);
     const {error}=await admin.from("friendships").delete().eq("user_a",a).eq("user_b",b);
     if(error) return json({error:"Could not remove friend"},500);
