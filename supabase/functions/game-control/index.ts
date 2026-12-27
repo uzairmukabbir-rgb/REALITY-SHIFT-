@@ -1,0 +1,80 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+const OWNER_ACCOUNT_ID="ea61e942-81d6-48cc-a8fe-7a405489c937";
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+Deno.serve(async(req:Request)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="POST")return json({error:"POST required"},405);
+ const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const authHeader=req.headers.get("Authorization")||"";
+ const userClient=createClient(url,anon,{global:{headers:{Authorization:authHeader}}});
+ const admin=createClient(url,serviceKey,{auth:{persistSession:false}});
+ const {data:authData,error:authError}=await userClient.auth.getUser();
+ if(authError||!authData.user)return json({error:"Please log in again"},401);
+ const user=authData.user;
+ const {data:profile,error:profileError}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason").eq("id",user.id).single();
+ if(profileError||!profile)return json({error:"Player profile unavailable"},403);
+ if(profile.banned)return json({error:"Account banned",banReason:profile.ban_reason},403);
+ let body:Record<string,unknown>;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+ const action=String(body.action||"");
+ if(action==="leaveRoom"){
+  const roomId=String(body.roomId||"");
+  if(roomId)await admin.from("room_members").delete().eq("room_id",roomId).eq("user_id",user.id);
+  if(roomId){const {data:left}=await admin.from("room_members").select("user_id").eq("room_id",roomId).limit(1);if(!left?.length)await admin.from("game_rooms").delete().eq("id",roomId)}
+  return json({ok:true});
+ }
+ if(action==="createRoom"||action==="joinRoom"){
+  let roomId="",capacity=2;
+  if(action==="createRoom"){
+   capacity=Math.max(2,Math.min(6,Number(body.capacity)||2));roomId=crypto.randomUUID().replaceAll("-","").slice(0,6).toUpperCase();
+   const {error}=await admin.from("game_rooms").insert({id:roomId,capacity,created_by:user.id});if(error)return json({error:"Could not create room"},500);
+  }else{
+   roomId=String(body.roomId||"").trim().toUpperCase();
+   const {data:room,error}=await admin.from("game_rooms").select("id,capacity").eq("id",roomId).maybeSingle();
+   if(error||!room)return json({error:"Room not found"},404);capacity=room.capacity;
+  }
+  await admin.from("room_members").delete().eq("user_id",user.id).neq("room_id",roomId);
+  const {data:members,error:membersError}=await admin.from("room_members").select("user_id,team").eq("room_id",roomId);
+  if(membersError)return json({error:"Could not load room"},500);
+  if(!members.some((m:any)=>m.user_id===user.id)){
+   if(members.length>=capacity)return json({error:"Room is full"},409);
+   const team0=members.filter((m:any)=>m.team===0).length;
+   const team=team0<Math.floor(capacity/2)?0:1;
+   const {error}=await admin.from("room_members").insert({room_id:roomId,user_id:user.id,team});
+   if(error)return json({error:"Could not join room"},500);
+  }
+  const {data:finalMembers,error:fmError}=await admin.from("room_members").select("user_id,team").eq("room_id",roomId);
+  if(fmError)return json({error:"Could not load players"},500);
+  const ids=finalMembers.map((m:any)=>m.user_id);
+  const {data:profiles,error:profilesError}=await admin.from("profiles").select("id,display_name").in("id",ids);
+  if(profilesError)return json({error:"Could not load player names"},500);
+  const byId=new Map((profiles||[]).map((p:any)=>[p.id,p.display_name]));
+  const players=finalMembers.map((m:any)=>({id:m.user_id,userId:m.user_id,name:byId.get(m.user_id)||"Player",team:m.team,x:m.team===0?-2:2,z:0,hp:100,maxHp:100,alive:true}));
+  return json({ok:true,roomId,capacity,players,userId:user.id});
+ }
+ if(action==="ownerPlayers"||action==="ban"||action==="unban"){
+  if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can use these controls"},403);
+  if(action==="ownerPlayers"){
+   const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at").order("created_at");
+   if(error)return json({error:"Could not load players"},500);
+   return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason}))});
+  }
+  const targetId=String(body.userId||"");if(!targetId)return json({error:"Player ID required"},400);
+  if(action==="ban"){
+   const reason=String(body.reason||"").trim().slice(0,250);if(reason.length<3)return json({error:"Enter a ban reason (at least 3 characters)"},400);
+   const {data:target}=await admin.from("profiles").select("role").eq("id",targetId).maybeSingle();
+   if(!target||target.role==="owner"||targetId===OWNER_ACCOUNT_ID)return json({error:"Player not found or protected"},404);
+   const {error}=await admin.from("profiles").update({banned:true,ban_reason:reason}).eq("id",targetId);
+   if(error)return json({error:"Ban failed"},500);
+   await admin.from("room_members").delete().eq("user_id",targetId);
+   const channel=admin.channel("account-control:"+targetId);
+   await new Promise<void>((resolve)=>{const timeout=setTimeout(()=>resolve(),1800);channel.subscribe(async(status)=>{if(status==="SUBSCRIBED"){clearTimeout(timeout);try{await channel.send({type:"broadcast",event:"banned",payload:{reason}})}finally{resolve()}}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){clearTimeout(timeout);resolve()}})});
+   await admin.removeChannel(channel);
+   return json({ok:true,banReason:reason});
+  }
+  const {error}=await admin.from("profiles").update({banned:false,ban_reason:""}).eq("id",targetId);
+  if(error)return json({error:"Unban failed"},500);return json({ok:true});
+ }
+ return json({error:"Unknown action"},400);
+});
