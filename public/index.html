@@ -165,7 +165,7 @@ function buildCity(){
   for(let z=-70;z<=70;z+=8){const dash=new THREE.Mesh(new THREE.BoxGeometry(.12,.025,3),lineMat);dash.position.set(x,.07,z);scene.add(dash)}
  }
  const blocks=[];
- for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++){if(Math.abs(gx)===1||Math.abs(gz)===1)continue;blocks.push([gx,gz])}
+ for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++){if(Math.abs(gx)===1||Math.abs(gz)===1||(gx===0&&gz===0))continue;blocks.push([gx,gz])}
  let cursor=0;
  function buildBatch(){
   const end=Math.min(cursor+2,blocks.length);
