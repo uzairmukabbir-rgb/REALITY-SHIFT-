@@ -1,7 +1,7 @@
 const express=require("express"),http=require("http"),path=require("path"),fs=require("fs"),crypto=require("crypto"),bcrypt=require("bcryptjs"),jwt=require("jsonwebtoken");
 const {Server}=require("socket.io");
 const app=express(),server=http.createServer(app),io=new Server(server);
-const PORT=process.env.PORT||3000,OWNER_EMAIL=(process.env.OWNER_EMAIL||"uzair.mukabir@gmail.com").toLowerCase(),OWNER_SETUP_KEY=process.env.OWNER_SETUP_KEY;
+const PORT=process.env.PORT||3000,OWNER_EMAIL=(process.env.OWNER_EMAIL||"uzair.mukabir@gmail.com").toLowerCase();
 const dir=path.join(__dirname,"data"),dbFile=path.join(dir,"users.json"),secretFile=path.join(dir,"jwt-secret.txt");
 fs.mkdirSync(dir,{recursive:true});
 // Keep the signing key stable across local restarts so existing login tokens remain valid.
@@ -17,11 +17,11 @@ const owner=(req,res,next)=>req.user.role==="owner"?next():res.status(403).json(
 app.use(express.json({limit:"20kb"}));app.use(express.static(path.join(__dirname,"public")));
 app.get("/api/health",(_,res)=>res.json({ok:true,game:"REALITY SHIFT"}));
 app.post("/api/register",async(req,res)=>{try{
- const name=String(req.body.name||"").trim().slice(0,24),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||""),key=String(req.body.ownerSetupKey||"");
+ const name=String(req.body.name||"").trim().slice(0,24),email=String(req.body.email||"").trim().toLowerCase(),password=String(req.body.password||"");
  if(name.length<2||! /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<10)return res.status(400).json({error:"Enter a name, valid email and password of at least 10 characters"});
  const db=read();if(db.users.some(u=>u.email===email))return res.status(409).json({error:"Email already registered"});
- const isOwner=email===OWNER_EMAIL;if(isOwner&&(!OWNER_SETUP_KEY||key!==OWNER_SETUP_KEY))return res.status(403).json({error:"Owner setup key is required"});
- const u={id:crypto.randomUUID(),name,email,passwordHash:await bcrypt.hash(password,12),role:isOwner?"owner":"player",banned:false};
+ 
+ const u={id:crypto.randomUUID(),name,email,passwordHash:await bcrypt.hash(password,12),role:"player",banned:false};
  db.users.push(u);write(db);res.status(201).json({token:token(u),user:safe(u)});
  }catch(e){console.error(e);res.status(500).json({error:"Registration failed"})}});
 app.post("/api/login",async(req,res)=>{const email=String(req.body.email||"").trim().toLowerCase(),pw=String(req.body.password||""),u=read().users.find(x=>x.email===email);
