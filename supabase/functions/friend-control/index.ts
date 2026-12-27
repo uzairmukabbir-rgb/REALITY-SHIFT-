@@ -71,7 +71,6 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="removeFriend"){
     if(!targetId||targetId===user.id) return json({error:"Invalid friend"},400);
-    if(!await targetIsActive(targetId)) return json({error:"That player is unavailable"},404);
     const [a,b]=pair(user.id,targetId);
     const {error}=await admin.from("friendships").delete().eq("user_a",a).eq("user_b",b);
     if(error) return json({error:"Could not remove friend"},500);
@@ -79,6 +78,7 @@ Deno.serve(async(req:Request)=>{
   }
   if(action==="sendInvite"){
     if(!targetId||targetId===user.id) return json({error:"Invalid friend"},400);
+    if(!await targetIsActive(targetId)) return json({error:"That player is unavailable"},404);
     const [a,b]=pair(user.id,targetId);
     const {data:friend}=await admin.from("friendships").select("user_a").eq("user_a",a).eq("user_b",b).maybeSingle();
     if(!friend) return json({error:"You can invite friends only"},403);
