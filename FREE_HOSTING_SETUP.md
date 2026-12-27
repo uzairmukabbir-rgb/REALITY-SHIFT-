@@ -1,18 +1,36 @@
-# REALITY SHIFT — free cloud setup
-1. Create a free Supabase project and run `supabase/schema.sql` in SQL Editor.
-2. Copy the Postgres connection URI from Supabase Database settings. Keep it private.
-3. Connect this repository to Render and deploy the included `render.yaml` blueprint.
-4. In Render environment settings, set `DATABASE_URL` to the Supabase connection URI. Render generates `JWT_SECRET`.
-5. Check `https://YOUR-SERVICE.onrender.com/api/health`; it must show `ok: true` and `database: connected`.
-6. GitHub → Actions → Build REALITY SHIFT APK, AAB and EXE → Run workflow. Enter the Render HTTPS URL.
-7. Download the APK and AAB artifacts from that completed run.
-Free services can sleep or pause when inactive. Owner role is assigned to the configured owner email at registration; this project does not yet verify email ownership, so do not publish owner credentials.
+# REALITY SHIFT — Free backend setup
 
-## Promote the owner account safely
-Register and log in once using the owner's email address. Then run this SQL in Supabase SQL Editor, replacing the email with the exact owner email:
+The free backend uses the Supabase project configured in `public/index.html`.
 
-```sql
-UPDATE public.users SET role='owner' WHERE lower(email)=lower('uzair.mukabir@gmail.com');
-```
+## Services
+- Supabase Auth handles account creation, login, and sessions.
+- Supabase Postgres stores player profiles, room membership, and ban state.
+- Supabase Realtime Broadcast carries live room movement and combat events.
+- The `game-control` Edge Function handles room creation/joining and Owner Panel moderation.
 
-Do not give anyone the database connection string or JWT secret. The game server checks owner permissions from the database.
+No Render server or Termux process is required.
+
+## Database
+The migrations `free_realtime_game_backend` and `fix_realtime_rls_policies` create the profile, room, and room-member tables and apply row-level security.
+
+## Owner account
+1. Register the intended owner account in the game and complete email confirmation if Supabase requests it.
+2. In Supabase SQL Editor, promote only that account:
+   ```sql
+   UPDATE public.profiles
+   SET role = 'owner'
+   WHERE id = (
+     SELECT id FROM auth.users
+     WHERE lower(email) = lower('uzair.mukabir@gmail.com')
+   );
+   ```
+3. Log out and log in again so the game reloads the role.
+
+Never share database passwords, service-role keys, or private credentials.
+
+## Build
+GitHub Actions → Build REALITY SHIFT APK, AAB and EXE → Run workflow.
+The Android build uses the bundled game UI and the configured Supabase backend; it does not need a Render URL.
+
+## Free-tier limits
+Supabase free usage has quotas and inactivity limits. If the project pauses or reaches its quota, online login and multiplayer may temporarily stop until it is restored or usage resets.
