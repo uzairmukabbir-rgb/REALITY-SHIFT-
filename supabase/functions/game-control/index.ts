@@ -50,7 +50,7 @@ Deno.serve(async(req:Request)=>{
   const {data:profiles,error:profilesError}=await admin.from("profiles").select("id,display_name").in("id",ids);
   if(profilesError)return json({error:"Could not load player names"},500);
   const byId=new Map((profiles||[]).map((p:any)=>[p.id,p.display_name]));
-  const players=finalMembers.map((m:any)=>({id:m.user_id,userId:m.user_id,name:byId.get(m.user_id)||"Player",team:m.team,x:m.team===0?-2:2,z:0,hp:100,maxHp:100,alive:true}));
+  const players=finalMembers.map((m:any)=>{const teamMembers=finalMembers.filter((member:any)=>member.team===m.team);const slot=teamMembers.findIndex((member:any)=>member.user_id===m.user_id);return {id:m.user_id,userId:m.user_id,name:byId.get(m.user_id)||"Player",team:m.team,x:m.team===0?-34+slot*3:34-slot*3,z:m.team===0?-30:30,hp:100,maxHp:100,alive:true}});
   return json({ok:true,roomId,capacity,players,userId:user.id});
  }
  if(action==="ownerPlayers"||action==="ban"||action==="unban"){
