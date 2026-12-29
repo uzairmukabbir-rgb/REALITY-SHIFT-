@@ -261,11 +261,11 @@ function buildCity(){
   for(;cursor<end;cursor++){
    const [gx,gz]=blocks[cursor],x=gx*20,z=gz*20,h=12+((Math.abs(gx*7+gz*11))%4)*4,w=11+((gx+gz+8)%3)*2,d=11+((gx*2-gz+9)%3)*2;
    const building=new THREE.Group();
-   const shell=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:[0x59616a,0x596b73,0x6b6259,0x405565][Math.abs(gx*3+gz*5)%4],metalness:.18,roughness:.82}));
+   const shell=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshPhysicalMaterial({color:[0x59616a,0x596b73,0x6b6259,0x405565][Math.abs(gx*3+gz*5)%4],metalness:.24,roughness:.68,clearcoat:.28,clearcoatRoughness:.42}));
    shell.position.y=h/2;shell.castShadow=true;shell.receiveShadow=true;building.add(shell);
    const roof=new THREE.Mesh(new THREE.BoxGeometry(w+.35,.3,d+.35),concrete);roof.position.y=h+.15;building.add(roof);
    const windowGeo=new THREE.BoxGeometry(1.05,1.25,.045),rows=Math.max(1,Math.floor((h-3)/3)),frontCols=Math.max(1,Math.floor((w-2)/2.7)),sideCols=Math.max(1,Math.floor((d-2)/2.7));
-   const windowMat=new THREE.MeshStandardMaterial({color:0x91b9ca,metalness:.38,roughness:.22,emissive:0xffc982,emissiveIntensity:.24});
+   const windowMat=new THREE.MeshStandardMaterial({color:0x91b9ca,metalness:.38,roughness:.22,emissive:0xffc982,emissiveIntensity:.42});
    const windowCount=frontCols*rows*2;
    const windows=new THREE.InstancedMesh(windowGeo,windowMat,windowCount);
    const dummy=new THREE.Object3D();let index=0;
@@ -290,6 +290,20 @@ function buildCity(){
    roofUnit.position.set(-w*.22,h+.48,-d*.18);roofUnit.castShadow=true;building.add(roofUnit);
    const roofVent=new THREE.Mesh(new THREE.BoxGeometry(w*.12,.42,d*.12),trimMat);
    roofVent.position.set(w*.2,h+.36,d*.18);roofVent.castShadow=true;building.add(roofVent);
+   // Detailed rooftop equipment and antenna silhouettes.
+   const hvacMat=new THREE.MeshStandardMaterial({color:0x39434b,metalness:.55,roughness:.5});
+   for(let unit=0;unit<2;unit++){const hvac=new THREE.Mesh(new THREE.BoxGeometry(w*.13,.48,d*.12),hvacMat);hvac.position.set((unit?1:-1)*w*.32,h+.39,(unit?1:-1)*d*.28);hvac.castShadow=true;building.add(hvac)}
+   const mast=new THREE.Mesh(new THREE.CylinderGeometry(.025,.04,1.9,6),darkTrim);mast.position.set(w*.34,h+1.1,-d*.3);building.add(mast);
+   // Ground-floor glass storefronts with illuminated sign panels.
+   const shopGlass=new THREE.MeshPhysicalMaterial({color:0x19384a,metalness:.38,roughness:.16,clearcoat:1,emissive:0x123348,emissiveIntensity:.34});
+   const shop=new THREE.Mesh(new THREE.BoxGeometry(w*.68,2.15,.075),shopGlass);shop.position.set(0,1.55,d/2+.055);building.add(shop);
+   const signMat=new THREE.MeshStandardMaterial({color:0x8ee9ff,emissive:0x238db5,emissiveIntensity:1.05,metalness:.25,roughness:.3});
+   const sign=new THREE.Mesh(new THREE.BoxGeometry(w*.55,.34,.11),signMat);sign.position.set(0,2.95,d/2+.12);building.add(sign);
+   // Slim balconies with metal rails add real depth to upper floors.
+   const balconyMat=new THREE.MeshStandardMaterial({color:0x788b98,metalness:.62,roughness:.34});
+   for(let floor=4;floor<h-1;floor+=6){for(const side of [-1,1]){const bx=side*w*.27;const balcony=new THREE.Mesh(new THREE.BoxGeometry(1.7,.12,.72),darkTrim);balcony.position.set(bx,floor,d/2+.34);building.add(balcony);const rail=new THREE.Mesh(new THREE.BoxGeometry(1.7,.055,.055),balconyMat);rail.position.set(bx,floor+.48,d/2+.66);building.add(rail);for(let post=-1;post<=1;post++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.045,.46,.045),balconyMat);bar.position.set(bx+post*.78,floor+.25,d/2+.66);building.add(bar)}}}
+   // Vertical facade fins catch highlights as the camera moves.
+   for(const side of [-1,1]){const fin=new THREE.Mesh(new THREE.BoxGeometry(.12,h,.12),trimMat);fin.position.set(side*(w/2-.55),h/2,d/2+.11);building.add(fin)}
    building.position.set(x,0,z);scene.add(building);solidColliders.push({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
   }
   if(cursor<blocks.length)requestAnimationFrame(buildBatch);
