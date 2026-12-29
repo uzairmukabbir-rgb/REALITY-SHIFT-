@@ -18,6 +18,10 @@ Deno.serve(async(req:Request)=>{
   if(profile.banned) return json({error:"Account is banned"},403);
   let body:Record<string,unknown>; try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
   const action=String(body.action||"");
+  const {data:globalControl,error:globalControlError}=await admin.from("app_control").select("is_shutdown,shutdown_message").eq("id",true).maybeSingle();
+  if(globalControlError) return json({error:"Could not verify server status"},503);
+  if(globalControl?.is_shutdown) return json({error:globalControl.shutdown_message||"Server has been shut down.",shutdown:true},503);
+
   const targetId=String(body.targetId||"");
   const targetIsActive=async(id:string)=>{if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) return false; const {data,error}=await admin.from("profiles").select("id,banned").eq("id",id).maybeSingle(); return !error && !!data && data.banned===false;};
   if(action==="searchPlayers"){
