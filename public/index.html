@@ -275,6 +275,59 @@ function buildCity(){
  // Subtle rain-darkened patches add broken reflections along the asphalt without heavy post-processing.
  for(const z of [-32,32])for(let i=0;i<7;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(1,20),wetRoad);patch.rotation.x=-Math.PI/2;patch.scale.set(.55+(i%3)*.35,.16+(i%2)*.12,1);patch.position.set(-58+i*18,.066,z+(i%2?1.6:-1.6));scene.add(patch)}
  for(const x of [-32,32])for(let i=0;i<7;i++){const patch=new THREE.Mesh(new THREE.CircleGeometry(1,20),wetRoad);patch.rotation.x=-Math.PI/2;patch.scale.set(.5+(i%3)*.3,.15+(i%2)*.12,1);patch.position.set(x+(i%2?1.6:-1.6),.066,-58+i*18);scene.add(patch)}
+ // REALITY X visual overhaul: landmark buildings placed directly around the normal play area.
+ // These replace the empty-looking central view with a dense, illuminated city street canyon.
+ const landmarkShells=[
+  {x:-19,z:-19,w:8.4,d:8.4,h:27,c:0x263d50,accent:0x26d9ff},
+  {x:19,z:-19,w:8.4,d:8.4,h:23,c:0x3a304d,accent:0xc16bff},
+  {x:-19,z:19,w:8.4,d:8.4,h:21,c:0x34464c,accent:0x48e0b0},
+  {x:19,z:19,w:8.4,d:8.4,h:29,c:0x4a3940,accent:0xffbd66}
+ ];
+ const towerGlass=new THREE.MeshPhysicalMaterial({color:0x163448,metalness:.48,roughness:.16,clearcoat:1,clearcoatRoughness:.08,emissive:0x092235,emissiveIntensity:.42});
+ const towerFrame=new THREE.MeshStandardMaterial({color:0x9aabb8,metalness:.78,roughness:.28});
+ const towerDark=new THREE.MeshStandardMaterial({color:0x101d2b,metalness:.62,roughness:.34});
+ for(const spec of landmarkShells){
+  const tower=new THREE.Group();
+  const podium=new THREE.Mesh(new THREE.BoxGeometry(spec.w+1.5,1.1,spec.d+1.5),towerDark);podium.position.y=.55;podium.castShadow=true;podium.receiveShadow=true;tower.add(podium);
+  const core=new THREE.Mesh(new THREE.BoxGeometry(spec.w,spec.h,spec.d),new THREE.MeshPhysicalMaterial({color:spec.c,metalness:.42,roughness:.34,clearcoat:.72,clearcoatRoughness:.2}));core.position.y=spec.h/2+1.1;core.castShadow=true;core.receiveShadow=true;tower.add(core);
+  // Full-height glass curtain walls and floor-by-floor illuminated windows.
+  for(const side of [-1,1]){
+   const facade=new THREE.Mesh(new THREE.BoxGeometry(spec.w-.7,spec.h-.9,.09),towerGlass);facade.position.set(0,spec.h/2+1.1,side*(spec.d/2+.055));tower.add(facade);
+   for(let floor=1;floor<spec.h;floor+=2.35){
+    const belt=new THREE.Mesh(new THREE.BoxGeometry(spec.w+.12,.075,.13),towerFrame);belt.position.set(0,floor+1.1,side*(spec.d/2+.13));tower.add(belt);
+    for(let col=0;col<4;col++){
+     const lit=((floor*7+col*3+(spec.x>0?2:0))%5)!==0;
+     const pane=new THREE.Mesh(new THREE.BoxGeometry(1.28,1.28,.045),new THREE.MeshStandardMaterial({color:lit?0x8bbdce:0x263d50,emissive:lit?spec.accent:0x071421,emissiveIntensity:lit?.23:.04,metalness:.32,roughness:.2}));
+     pane.position.set(-2.45+col*1.63,floor+1.1,side*(spec.d/2+.14));tower.add(pane);
+    }
+   }
+  }
+  for(const side of [-1,1]){
+   const vertical=new THREE.Mesh(new THREE.BoxGeometry(.16,spec.h+.2,.16),towerFrame);vertical.position.set(side*(spec.w/2-.2),spec.h/2+1.1,spec.d/2+.16);tower.add(vertical);
+   const glow=new THREE.Mesh(new THREE.BoxGeometry(.095,spec.h-.4,.095),new THREE.MeshStandardMaterial({color:spec.accent,emissive:spec.accent,emissiveIntensity:1.35}));glow.position.set(side*(spec.w/2-.48),spec.h/2+1.1,spec.d/2+.22);tower.add(glow);
+  }
+  const roofCap=new THREE.Mesh(new THREE.BoxGeometry(spec.w+.35,.42,spec.d+.35),towerFrame);roofCap.position.y=spec.h+1.35;tower.add(roofCap);
+  const roofLight=new THREE.Mesh(new THREE.BoxGeometry(spec.w*.62,.12,.18),new THREE.MeshStandardMaterial({color:spec.accent,emissive:spec.accent,emissiveIntensity:1.8}));roofLight.position.set(0,spec.h+1.65,0);tower.add(roofLight);
+  const shopFront=new THREE.Mesh(new THREE.BoxGeometry(spec.w*.76,1.85,.11),new THREE.MeshPhysicalMaterial({color:0x102e3d,metalness:.4,roughness:.13,clearcoat:1,emissive:spec.accent,emissiveIntensity:.12}));shopFront.position.set(0,1.55,spec.d/2+.13);tower.add(shopFront);
+  const shopSign=new THREE.Mesh(new THREE.BoxGeometry(spec.w*.64,.28,.12),new THREE.MeshStandardMaterial({color:spec.accent,emissive:spec.accent,emissiveIntensity:1.6}));shopSign.position.set(0,2.7,spec.d/2+.2);tower.add(shopSign);
+  tower.position.set(spec.x,0,spec.z);
+  tower.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});
+  scene.add(tower);
+  solidColliders.push({minX:spec.x-spec.w/2,maxX:spec.x+spec.w/2,minZ:spec.z-spec.d/2,maxZ:spec.z+spec.d/2});
+ }
+ // Lit paving, planted islands and bollard lights make the central streets feel finished.
+ const plazaMat=new THREE.MeshStandardMaterial({color:0x485762,roughness:.82});
+ const plazaGlow=new THREE.MeshStandardMaterial({color:0x45dfff,emissive:0x1388b5,emissiveIntensity:.9});
+ for(const side of [-1,1]){
+  const planter=new THREE.Mesh(new THREE.BoxGeometry(2.4,.38,7.5),plazaMat);planter.position.set(side*13,.18,0);planter.receiveShadow=true;scene.add(planter);
+  for(let k=0;k<3;k++){
+   const shrub=new THREE.Mesh(new THREE.IcosahedronGeometry(.72,1),leafMat);shrub.position.set(side*13,.85,-2.4+k*2.4);shrub.scale.y=.72;scene.add(shrub);
+  }
+  for(let k=-1;k<=1;k++){
+   const bollard=new THREE.Mesh(new THREE.CylinderGeometry(.11,.14,.85,10),towerDark);bollard.position.set(side*10,.42,k*4.2);scene.add(bollard);
+   const cap=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),plazaGlow);cap.position.set(side*10,.88,k*4.2);scene.add(cap);
+  }
+ }
  const blocks=[];
  for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++){if(Math.abs(gx)===1||Math.abs(gz)===1||(gx===0&&gz===0))continue;blocks.push([gx,gz])}
  let cursor=0;
