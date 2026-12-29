@@ -66,7 +66,7 @@ Deno.serve(async(req:Request)=>{
   const roomCards=rooms.map((room:any)=>({id:room.id,capacity:room.capacity,members:members.filter((m:any)=>m.room_id===room.id).map((m:any)=>({name:names.get(m.user_id)||"Player",team:m.team}))}));
   return json({ok:true,backend:"online",generatedAt:new Date().toISOString(),stats:{accounts:profiles.length,banned:profiles.filter((p:any)=>p.banned).length,owners:profiles.filter((p:any)=>p.role==="owner").length,admins:profiles.filter((p:any)=>p.role==="admin").length,rooms:rooms.length,roomMemberships:members.length},rooms:roomCards});
  }
- if(action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"){
+ if(action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"||action==="deleteAccount"){
   if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can use these controls"},403);
   if(action==="ownerPlayers"){
    const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at").order("created_at");
@@ -74,6 +74,34 @@ Deno.serve(async(req:Request)=>{
    return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason}))});
   }
   const targetId=String(body.userId||"");if(!targetId)return json({error:"Player ID required"},400);
+  if(action==="deleteAccount"){
+   if(targetId===OWNER_ACCOUNT_ID)return json({error:"The Primary Owner account is protected"},403);
+   const {data:authTarget,error:authTargetError}=await admin.auth.admin.getUserById(targetId);
+   const targetEmail=authTarget?.user?.email;
+   if(authTargetError||!targetEmail)return json({error:"Account not found"},404);
+   const hmacKey=await crypto.subtle.importKey("raw",new TextEncoder().encode(serviceKey),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+   const signed=await crypto.subtle.sign("HMAC",hmacKey,new TextEncoder().encode(targetEmail.trim().toLowerCase()));
+   const fingerprint=Array.from(new Uint8Array(signed)).map((v)=>v.toString(16).padStart(2,"0")).join("");
+   const {error:tombstoneError}=await admin.from("deleted_accounts").upsert({email_fingerprint:fingerprint},{onConflict:"email_fingerprint"});
+   if(tombstoneError)return json({error:"Could not prepare the account deletion"},500);
+   const cleanup=[
+    await admin.from("room_members").delete().eq("user_id",targetId),
+    await admin.from("friend_requests").delete().or("sender_id.eq."+targetId+",receiver_id.eq."+targetId),
+    await admin.from("friendships").delete().or("user_a.eq."+targetId+",user_b.eq."+targetId),
+    await admin.from("game_invites").delete().or("sender_id.eq."+targetId+",recipient_id.eq."+targetId),
+    await admin.from("game_rooms").delete().eq("created_by",targetId),
+    await admin.from("users").delete().eq("email",targetEmail)
+   ];
+   const failedCleanup=cleanup.find((item:any)=>item.error);
+   if(failedCleanup){await admin.from("deleted_accounts").delete().eq("email_fingerprint",fingerprint);return json({error:"Could not remove all linked game data. The account was not deleted."},500)}
+   const {error:deleteError}=await admin.auth.admin.deleteUser(targetId);
+   if(deleteError){await admin.from("deleted_accounts").delete().eq("email_fingerprint",fingerprint);return json({error:"The login account could not be deleted. Please try again."},500)}
+   await admin.from("profiles").delete().eq("id",targetId);
+   const channel=admin.channel("account-control:"+targetId);
+   await new Promise<void>((resolve)=>{const timeout=setTimeout(()=>resolve(),1200);channel.subscribe(async(status)=>{if(status==="SUBSCRIBED"){clearTimeout(timeout);try{await channel.send({type:"broadcast",event:"deleted",payload:{}})}finally{resolve()}}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){clearTimeout(timeout);resolve()}})});
+   await admin.removeChannel(channel);
+   return json({ok:true,deleted:true});
+  }
   if(action==="promoteOwner"||action==="revokeOwner"){
    const {data:target,error:targetError}=await admin.from("profiles").select("id,role").eq("id",targetId).maybeSingle();
    if(targetError||!target||targetId===OWNER_ACCOUNT_ID)return json({error:"Player not found or protected"},404);
