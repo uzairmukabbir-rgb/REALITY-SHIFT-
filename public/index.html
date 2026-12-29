@@ -166,6 +166,28 @@ const skyDome=new THREE.Mesh(new THREE.SphereGeometry(260,32,20),new THREE.Shade
  fragmentShader:`varying vec3 vWorld; void main(){float h=normalize(vWorld).y;vec3 horizon=vec3(0.78,0.55,0.38);vec3 zenith=vec3(0.055,0.13,0.25);float t=smoothstep(-0.18,0.72,h);vec3 col=mix(horizon,zenith,t);float glow=exp(-pow((h-0.08)*8.0,2.0));col+=vec3(0.20,0.10,0.045)*glow;gl_FragColor=vec4(col,1.0);}`
 }));
 skyDome.renderOrder=-100;scene.add(skyDome);
+// Realistic atmospheric finishing pass: a warm sun disc, soft solar halo and layered volumetric-style cloud banks.
+const sunDirection=new THREE.Vector3(-22,38,18).normalize();
+const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(4.2,24,16),new THREE.MeshBasicMaterial({color:0xffe1b0}));
+sunDisc.position.copy(sunDirection).multiplyScalar(205);scene.add(sunDisc);
+const haloCanvas=document.createElement("canvas");haloCanvas.width=haloCanvas.height=128;
+const haloCtx=haloCanvas.getContext("2d"),haloGrad=haloCtx.createRadialGradient(64,64,2,64,64,62);
+haloGrad.addColorStop(0,"rgba(255,224,176,.72)");haloGrad.addColorStop(.18,"rgba(255,190,125,.28)");haloGrad.addColorStop(1,"rgba(255,170,100,0)");
+haloCtx.fillStyle=haloGrad;haloCtx.fillRect(0,0,128,128);
+const sunHalo=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(haloCanvas),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
+sunHalo.position.copy(sunDirection).multiplyScalar(198);sunHalo.scale.set(58,58,1);scene.add(sunHalo);
+const cloudMat=new THREE.MeshStandardMaterial({color:0xe3e5e3,roughness:1,transparent:true,opacity:.34,depthWrite:false});
+for(let c=0;c<15;c++){
+ const angle=c/15*Math.PI*2,cloud=new THREE.Group(),radius=174+(c%3)*8;
+ const lobes=4+(c%3);
+ for(let j=0;j<lobes;j++){
+  const puff=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),cloudMat);
+  puff.position.set((j-(lobes-1)/2)*5.2,(j%2)*.8,Math.sin(j*1.7)*2.4);
+  puff.scale.set(7+(j%3)*1.6,2.1+(j%2)*.65,3.4+(j%2)*.7);cloud.add(puff);
+ }
+ cloud.position.set(Math.cos(angle)*radius,35+(c%4)*6,Math.sin(angle)*radius);
+ cloud.lookAt(0,cloud.position.y,0);scene.add(cloud);
+}
 const ridgeMats=[
  new THREE.MeshStandardMaterial({color:0x354454,roughness:1}),
  new THREE.MeshStandardMaterial({color:0x263849,roughness:1}),
