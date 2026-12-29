@@ -30,6 +30,7 @@
  <p>Send a message that appears inside REALITY X for players.</p>
  <input id="broadcastMessage" maxlength="300" placeholder="Write an announcement for all players…">
  <button id="sendBroadcast">BROADCAST MESSAGE</button>
+ <button id="endBroadcast" class="secondary">END BROADCAST</button>
  <div id="broadcastStatus" class="status"></div>
 </div>
 </section></main>
@@ -71,6 +72,7 @@ async function setAppShutdown(enabled){const message=$("shutdownMessage").value.
 $("deleteSelectedAccount").onclick=async()=>{const id=$("deleteAccountSelect").value;if(!id){msg("dangerDeleteStatus","Choose an account first.");return}const name=$("deleteAccountSelect").selectedOptions[0]?.textContent||"this account";if(!confirm("PERMANENTLY DELETE "+name+"? This removes the login and linked game data. This cannot be undone."))return;const b=$("deleteSelectedAccount");b.disabled=true;try{await action({action:"deleteAccount",userId:id});msg("dangerDeleteStatus","Account permanently deleted.");await load()}catch(e){msg("dangerDeleteStatus",e.message||"Account deletion failed.")}finally{b.disabled=false}};
 $("shutdownApp").onclick=async()=>{if(!confirm("SHUT DOWN REALITY X for everyone? The website, supported APK and EXE clients will show a shutdown notice. Nothing will be deleted."))return;const b=$("shutdownApp");b.disabled=true;try{await setAppShutdown(true)}catch(e){msg("controlStatus",e.message||"Shutdown failed.")}finally{await loadControl()}};
 $("startApp").onclick=async()=>{if(!confirm("Start REALITY X again and remove the shutdown notice for everyone?"))return;const b=$("startApp");b.disabled=true;try{await setAppShutdown(false)}catch(e){msg("controlStatus",e.message||"Could not start the app.")}finally{await loadControl()}};
+$("endBroadcast").onclick=async()=>{if(!confirm("End the current broadcast and remove its message from players’ screens?"))return;const b=$("endBroadcast");b.disabled=true;try{await action({action:"endBroadcast"});msg("broadcastStatus","Current broadcast ended.")}catch(e){msg("broadcastStatus",e.message||"Could not end broadcast.")}finally{b.disabled=false}};
 $("sendBroadcast").onclick=async()=>{const message=$("broadcastMessage").value.trim();if(!message){msg("broadcastStatus","Write a message first.");return}const b=$("sendBroadcast");b.disabled=true;try{await action({action:"sendBroadcast",message});$("broadcastMessage").value="";msg("broadcastStatus","Broadcast sent to REALITY X players.")}catch(e){msg("broadcastStatus",e.message||"Broadcast failed.")}finally{b.disabled=false}};
 
 supabase.auth.onAuthStateChange(()=>{});
