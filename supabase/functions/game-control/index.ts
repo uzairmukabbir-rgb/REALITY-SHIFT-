@@ -53,7 +53,7 @@ Deno.serve(async(req:Request)=>{
   const players=finalMembers.map((m:any)=>{const teamMembers=finalMembers.filter((member:any)=>member.team===m.team);const slot=teamMembers.findIndex((member:any)=>member.user_id===m.user_id);return {id:m.user_id,userId:m.user_id,name:byId.get(m.user_id)||"Player",team:m.team,x:m.team===0?-34+slot*3:34-slot*3,z:m.team===0?-30:30,hp:100,maxHp:100,alive:true}});
   return json({ok:true,roomId,capacity,players,userId:user.id});
  }
- if(action==="ownerPlayers"||action==="ban"||action==="unban"){
+ if(action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"){
   if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can use these controls"},403);
   if(action==="ownerPlayers"){
    const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at").order("created_at");
@@ -61,6 +61,20 @@ Deno.serve(async(req:Request)=>{
    return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason}))});
   }
   const targetId=String(body.userId||"");if(!targetId)return json({error:"Player ID required"},400);
+  if(action==="promoteOwner"||action==="revokeOwner"){
+   const {data:target,error:targetError}=await admin.from("profiles").select("id,role").eq("id",targetId).maybeSingle();
+   if(targetError||!target||targetId===OWNER_ACCOUNT_ID)return json({error:"Player not found or protected"},404);
+   if(action==="promoteOwner"){
+    if(target.role==="owner")return json({ok:true,role:"owner"});
+    const {error}=await admin.from("profiles").update({role:"owner"}).eq("id",targetId);
+    if(error)return json({error:"Could not grant Owner permissions"},500);
+    return json({ok:true,role:"owner"});
+   }
+   if(target.role!=="owner")return json({ok:true,role:target.role});
+   const {error}=await admin.from("profiles").update({role:"admin"}).eq("id",targetId);
+   if(error)return json({error:"Could not remove Owner permissions"},500);
+   return json({ok:true,role:"admin"});
+  }
   if(action==="ban"){
    const reason=String(body.reason||"").trim().slice(0,250);if(reason.length<3)return json({error:"Enter a ban reason (at least 3 characters)"},400);
    const {data:target}=await admin.from("profiles").select("role").eq("id",targetId).maybeSingle();
