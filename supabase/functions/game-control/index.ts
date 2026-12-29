@@ -53,6 +53,19 @@ Deno.serve(async(req:Request)=>{
   const players=finalMembers.map((m:any)=>{const teamMembers=finalMembers.filter((member:any)=>member.team===m.team);const slot=teamMembers.findIndex((member:any)=>member.user_id===m.user_id);return {id:m.user_id,userId:m.user_id,name:byId.get(m.user_id)||"Player",team:m.team,x:m.team===0?-34+slot*3:34-slot*3,z:m.team===0?-30:30,hp:100,maxHp:100,alive:true}});
   return json({ok:true,roomId,capacity,players,userId:user.id});
  }
+ if(action==="ownerOverview"){
+  if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can view server information"},403);
+  const [profilesResult,roomsResult,membersResult]=await Promise.all([
+   admin.from("profiles").select("id,display_name,role,banned"),
+   admin.from("game_rooms").select("id,capacity"),
+   admin.from("room_members").select("room_id,user_id,team")
+  ]);
+  if(profilesResult.error||roomsResult.error||membersResult.error)return json({error:"Could not load server overview"},500);
+  const profiles=profilesResult.data||[],rooms=roomsResult.data||[],members=membersResult.data||[];
+  const names=new Map(profiles.map((p:any)=>[p.id,p.display_name||"Player"]));
+  const roomCards=rooms.map((room:any)=>({id:room.id,capacity:room.capacity,members:members.filter((m:any)=>m.room_id===room.id).map((m:any)=>({name:names.get(m.user_id)||"Player",team:m.team}))}));
+  return json({ok:true,backend:"online",generatedAt:new Date().toISOString(),stats:{accounts:profiles.length,banned:profiles.filter((p:any)=>p.banned).length,owners:profiles.filter((p:any)=>p.role==="owner").length,admins:profiles.filter((p:any)=>p.role==="admin").length,rooms:rooms.length,roomMemberships:members.length},rooms:roomCards});
+ }
  if(action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"){
   if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can use these controls"},403);
   if(action==="ownerPlayers"){
