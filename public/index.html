@@ -116,7 +116,7 @@ function createWeaponModel(name){
 function setRemoteWeapon(player,name){
  if(!player?.userData.weaponAnchor||!weaponCatalog.some(x=>x[0]===name))return;
  if(player.userData.weaponModel)player.userData.weaponAnchor.remove(player.userData.weaponModel);
- const model=createWeaponModel(name);if(name!=="OWNER BAN HAMMER")model.position.set(0,.12,.04);model.scale.setScalar(name==="OWNER BAN HAMMER"?.82:.9);player.userData.weaponAnchor.add(model);player.userData.weaponModel=model;player.userData.currentWeapon=name;
+ const model=createWeaponModel(name);model.rotation.y=Math.PI;if(name!=="OWNER BAN HAMMER")model.position.set(0,.16,.015);model.scale.setScalar(name==="OWNER BAN HAMMER"?.82:.9);player.userData.weaponAnchor.add(model);player.userData.weaponModel=model;player.userData.currentWeapon=name;
 }
 function equipPunch(){if(hero?.userData.weaponModel){hero.userData.weaponAnchor.remove(hero.userData.weaponModel);hero.userData.weaponModel=null}if(gameMode==="multi"&&socket?.connected)socket.emit("equipWeapon",{weapon:null});currentWeapon=null;if(hero)hero.userData.currentWeapon=null;hammer=null;hammerEquipped=false;if(fpWeapon){camera.remove(fpWeapon);fpWeapon=null}el("aimReticle").classList.remove("visible");el("attackBtn").textContent="PUNCH";renderInventory()}
 function syncFirstPersonWeapon(){
@@ -127,7 +127,7 @@ function syncFirstPersonWeapon(){
  const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.42,6,10),new THREE.MeshStandardMaterial({color:0x182b40,metalness:.35,roughness:.55}));
  sleeve.position.set(.27,-.40,-.43);sleeve.rotation.x=-.48;fpWeapon.add(sleeve);
  const glove=new THREE.Mesh(new THREE.SphereGeometry(.105,14,12),new THREE.MeshStandardMaterial({color:0x25384b,metalness:.25,roughness:.58}));
- glove.position.set(.31,-.19,-.63);fpWeapon.add(glove);
+ glove.position.set(.34,-.44,-.60);fpWeapon.add(glove);
  const gun=createWeaponModel(currentWeapon);
  gun.position.set(.34,-.28,-.62);gun.rotation.set(0,Math.PI,0);
  gun.scale.setScalar(currentWeapon==="OWNER BAN HAMMER"?.68:.78);fpWeapon.add(gun);
@@ -137,8 +137,8 @@ function equipWeapon(name,notify=true){
  if(!hero?.userData.weaponAnchor||!name)return;
  if(name==="OWNER BAN HAMMER"&&me?.role!=="owner")return;
  if(hero.userData.weaponModel)hero.userData.weaponAnchor.remove(hero.userData.weaponModel);
- const model=createWeaponModel(name);
- if(name!=="OWNER BAN HAMMER")model.position.set(0,.12,.04);
+ const model=createWeaponModel(name);model.rotation.y=Math.PI;
+ if(name!=="OWNER BAN HAMMER")model.position.set(0,.16,.015);
  model.scale.setScalar(name==="OWNER BAN HAMMER"?.82:.9);
  hero.userData.weaponAnchor.add(model);hero.userData.weaponModel=model;
  currentWeapon=name;hero.userData.currentWeapon=name;hammer=name==="OWNER BAN HAMMER"?model:null;hammerEquipped=!!hammer;
@@ -179,7 +179,7 @@ mesh(foot,new THREE.BoxGeometry(.30,.045,.43),trim,0,-.12,.12);
 legs.push({hip,knee,foot,side});
 mesh(g,new THREE.SphereGeometry(.035,12,10),glow,side*.085,1.94,.205);
 }
-const weaponAnchor=new THREE.Group();weaponAnchor.position.set(0,-.39,.13);if(rightFore)rightFore.add(weaponAnchor);else g.add(weaponAnchor);g.userData.weaponAnchor=weaponAnchor;
+const weaponAnchor=new THREE.Group();weaponAnchor.position.set(0,-.39,.035);if(rightFore)rightFore.add(weaponAnchor);else g.add(weaponAnchor);g.userData.weaponAnchor=weaponAnchor;
 const chest=mesh(g,new THREE.BoxGeometry(.43,.25,.11),new THREE.MeshStandardMaterial({color:0xe8f5ff,metalness:.82,roughness:.18,emissive:color,emissiveIntensity:.42}),0,1.25,.27);
 g.userData.baseColor=color;g.userData.teamArmor=armor;g.userData.chestMaterial=chest.material;g.userData.walkArms=arms;g.userData.walkLegs=legs;g.userData.weaponArms=weaponArms;return g
 }function addOther(p){if(!scene||others.has(p.id))return;const a=character(p.team===0?0x26bde8:0xf18b39);a.userData.userId=p.userId;a.userData.playerName=p.name;addNameTag(a,p.name);a.userData.team=p.team;a.userData.hp=p.hp;a.position.set(p.x||0,0,p.z||0);a.visible=p.alive!==false;scene.add(a);others.set(p.id,a);if(p.weapon)setRemoteWeapon(a,p.weapon)}
@@ -532,15 +532,13 @@ function buildCity(){
 function addNameTag(group,label){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d");ctx.fillStyle="rgba(4,12,24,.78)";ctx.beginPath();ctx.roundRect(12,18,488,92,24);ctx.fill();ctx.strokeStyle="#f2d17b";ctx.lineWidth=5;ctx.stroke();ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.fillStyle="#fff3cf";ctx.fillText(String(label||"PLAYER").slice(0,22),256,78);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.position.y=2.35;sprite.scale.set(2.5,.62,1);group.add(sprite)}function spawnSingleWorld(){if(!scene||npcs.length)return;for(let i=0;i<7;i++){const n=character(0x8a9b6b);n.position.set((i%4-1.5)*5,0,Math.floor(i/4)*-7-8);n.userData.spawnPosition=n.position.clone();n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"CITY NPC "+(i+1));scene.add(n);npcs.push(n)}}function spawnHouseNpcs(){if(!scene||!THREE)return;const homes=[[-70,-70],[70,-70],[-70,70],[70,70]];homes.forEach(([x,z],i)=>{for(let j=0;j<2;j++){const n=character(j?0x9b8068:0x7c9b78);n.position.set(x+(j?1.25:-1.25),0,z-.7);n.userData.spawnPosition=n.position.clone();n.userData.walkBounds={minX:x-3.2,maxX:x+3.2,minZ:z-3.1,maxZ:z+2.8};n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"HOME RESIDENT "+(i*2+j+1));scene.add(n);npcs.push(n)}})}
 function pulseNpc(){
  if(!hero||!npcs.length||!attackReady)return;
- let target=aimedNpc()||nearestNpcInAim();
+ // Require a real center-screen raycast. Do not auto-pick nearby NPCs.
+ const target=aimedNpc();
+ if(!target){el("notice").textContent=currentWeapon?"No target under crosshair":"Aim directly at a nearby NPC to punch";return}
  if(!currentWeapon){
-  let nearest=3.4;
-  if(target&&hero.position.distanceTo(target.position)>nearest)target=null;
-  if(!target){for(const n of npcs){const d=hero.position.distanceTo(n.position);if(n.visible&&d<nearest){target=n;nearest=d}}}
-  if(!target){el("notice").textContent="Move closer to punch";return}
+  if(hero.position.distanceTo(target.position)>3.4){el("notice").textContent="Move closer while keeping the NPC under your crosshair";return}
   hero.userData.attackUntil=performance.now()+260;
  }else{
-  if(!target){el("notice").textContent="Aim toward a visible target";return}
   showBulletTracer(target);
  }
  attackReady=false;
