@@ -160,13 +160,16 @@ const fore=new THREE.Group();fore.position.set(side*.07,-.43,0);arm.add(fore);
 const foreMesh=mesh(fore,new THREE.CapsuleGeometry(.095,.32,7,12),dark,0,-.19,.015,side*.04);
 mesh(fore,new THREE.BoxGeometry(.17,.16,.13),trim,0,-.21,.035);mesh(fore,new THREE.SphereGeometry(.095,12,10),skin,side*.01,-.39,.035);
 if(side===1)g.userData.punchArm=foreMesh;
-const hip=new THREE.Group();hip.position.set(side*.16,.48,0);g.add(hip);legs.push(hip);
-mesh(hip,new THREE.CapsuleGeometry(.135,.36,7,12),dark,0,-.22,0);
-mesh(hip,new THREE.SphereGeometry(.14,14,12),armor,0,-.43,0);
-mesh(hip,new THREE.CapsuleGeometry(.115,.28,7,12),dark,0,-.61,.015);
-mesh(hip,new THREE.BoxGeometry(.28,.14,.42),dark,0,-.76,.09);
-mesh(hip,new THREE.BoxGeometry(.12,.18,.035),glow,0,-.28,.14);
-mesh(hip,new THREE.BoxGeometry(.13,.08,.28),trim,0,-.49,.02);
+const hip=new THREE.Group();hip.position.set(side*.16,.49,0);g.add(hip);
+mesh(hip,new THREE.CapsuleGeometry(.135,.34,7,12),dark,0,-.19,0);
+mesh(hip,new THREE.BoxGeometry(.12,.18,.035),glow,0,-.24,.14);
+const knee=new THREE.Group();knee.position.set(0,-.39,0);hip.add(knee);
+mesh(knee,new THREE.SphereGeometry(.14,14,12),armor,0,0,0);
+mesh(knee,new THREE.CapsuleGeometry(.115,.30,7,12),dark,0,-.20,.015);
+const foot=new THREE.Group();foot.position.set(0,-.39,.015);knee.add(foot);
+mesh(foot,new THREE.BoxGeometry(.29,.16,.48),dark,0,-.055,.12);
+mesh(foot,new THREE.BoxGeometry(.30,.045,.43),trim,0,-.12,.12);
+legs.push({hip,knee,foot,side});
 mesh(g,new THREE.SphereGeometry(.035,12,10),glow,side*.085,1.94,.205);
 }
 const weaponAnchor=new THREE.Group();weaponAnchor.position.set(.50,.59,.08);g.add(weaponAnchor);g.userData.weaponAnchor=weaponAnchor;
@@ -249,7 +252,7 @@ horizonLight.position.set(-48,24,-82);scene.add(horizonLight);
 const skylineFill=new THREE.DirectionalLight(0x9fc9ef,.32);skylineFill.position.set(42,18,36);scene.add(skylineFill);
 const windowGlow=new THREE.MeshStandardMaterial({color:0x9bcde5,emissive:0x315d79,emissiveIntensity:.32,metalness:.35,roughness:.24});
 
-hero=character(localTeam===0?0x26bde8:0xf18b39);addNameTag(hero,me?.name||"PLAYER");hero.position.set(localTeam===0?-2:2,0,0);hero.rotation.y=Math.PI;hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(hero);if(chosenWeapons.length)equipWeapon(chosenWeapons[0],false);camera.position.set(0,5,10);if(!animationStarted){animationStarted=true;animate()}try{buildCity()}catch(worldError){console.error("REALITY X city build error",worldError);el("notice").textContent="City detail error: "+worldError.message;const fallbackMat=new THREE.MeshStandardMaterial({color:0x526477,roughness:.78,metalness:.18});for(let gx=-2;gx<=2;gx+=4)for(let gz=-2;gz<=2;gz+=4){const tower=new THREE.Mesh(new THREE.BoxGeometry(11,18,11),fallbackMat);tower.position.set(gx*20,9,gz*20);tower.castShadow=true;tower.receiveShadow=true;scene.add(tower)}}if(gameMode==="single")spawnSingleWorld();el("cameraModes").classList.remove("hidden");addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+hero=character(localTeam===0?0x26bde8:0xf18b39);addNameTag(hero,me?.name||"PLAYER");hero.position.set(localTeam===0?-2:2,0,0);hero.rotation.y=Math.PI;hero.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}});scene.add(hero);if(chosenWeapons.length)equipWeapon(chosenWeapons[0],false);camera.position.set(0,5,10);if(!animationStarted){animationStarted=true;animate()}try{buildCity()}catch(worldError){console.error("REALITY X city build error",worldError);el("notice").textContent="City detail error: "+worldError.message;const fallbackMat=new THREE.MeshStandardMaterial({color:0x526477,roughness:.78,metalness:.18});for(let gx=-2;gx<=2;gx+=4)for(let gz=-2;gz<=2;gz+=4){const tower=new THREE.Mesh(new THREE.BoxGeometry(11,18,11),fallbackMat);tower.position.set(gx*20,9,gz*20);tower.castShadow=true;tower.receiveShadow=true;scene.add(tower)}}if(gameMode==="single")spawnSingleWorld();spawnHouseNpcs();el("cameraModes").classList.remove("hidden");addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let drag=false,lastX=0,lastY=0;let lookPointer=null;renderer.domElement.style.touchAction="none";renderer.domElement.addEventListener("pointerdown",e=>{if(e.clientX<innerWidth*.48)return;lookPointer=e.pointerId;drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture?.(e.pointerId)});renderer.domElement.addEventListener("pointerup",e=>{if(e.pointerId===lookPointer){drag=false;lookPointer=null}});renderer.domElement.addEventListener("pointercancel",e=>{if(e.pointerId===lookPointer){drag=false;lookPointer=null}});renderer.domElement.addEventListener("pointermove",e=>{if(drag&&e.pointerId===lookPointer){yaw-=(e.clientX-lastX)*.008;cameraPitch=Math.max(-1.15,Math.min(1.15,cameraPitch+(e.clientY-lastY)*.005));lastX=e.clientX;lastY=e.clientY}});animate()}
 const touchPad=el("touch"),stickKnob=el("stickKnob");document.querySelectorAll("[data-move]").forEach(button=>{const key=button.dataset.move;const down=e=>{e.preventDefault();e.stopPropagation();keys[key]=true;button.classList.add("pressed");try{button.setPointerCapture?.(e.pointerId)}catch{}};const up=e=>{e.preventDefault?.();keys[key]=false;button.classList.remove("pressed")};button.addEventListener("pointerdown",down,{passive:false});["pointerup","pointercancel","lostpointercapture","pointerleave"].forEach(type=>button.addEventListener(type,up));button.addEventListener("contextmenu",e=>e.preventDefault())});
 function updateStick(e){const r=touchPad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,dx=e.clientX-cx,dy=e.clientY-cy,max=48,len=Math.hypot(dx,dy)||1,scale=Math.min(1,max/len);stickX=dx*scale/max;stickY=dy*scale/max;stickKnob.style.transform="translate("+dx*scale+"px,"+dy*scale+"px)"}
@@ -373,6 +376,47 @@ function buildCity(){
    const cap=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),plazaGlow);cap.position.set(side*10,.88,k*4.2);scene.add(cap);
   }
  }
+
+ // Enterable residential homes: open front doorway, furnished rooms and solid wall colliders.
+ const homeWall=new THREE.MeshStandardMaterial({color:0xc5b9a2,roughness:.88});
+ const homeRoof=new THREE.MeshPhysicalMaterial({color:0x384858,roughness:.58,metalness:.12});
+ const homeFloor=new THREE.MeshStandardMaterial({color:0x8c7963,roughness:.9});
+ const homeWood=new THREE.MeshStandardMaterial({color:0x65452f,roughness:.78});
+ const homeGlass=new THREE.MeshPhysicalMaterial({color:0x75b8d0,metalness:.25,roughness:.16,transparent:true,opacity:.48});
+ const homeTrim=new THREE.MeshStandardMaterial({color:0xe6d8bd,roughness:.72});
+ const homeSpots=[[-54,-18],[54,-18],[-54,18],[54,18]];
+ homeSpots.forEach(([hx,hz],idx)=>{
+  const home=new THREE.Group(),w=9,d=9,h=3.4;
+  const part=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;home.add(m);return m};
+  part(new THREE.BoxGeometry(w,.18,d),homeFloor,0,.12,0);
+  part(new THREE.BoxGeometry(w,.22,.22),homeTrim,0,.28,-d/2);
+  part(new THREE.BoxGeometry(.22,h,d),homeWall,-w/2,h/2,0);
+  part(new THREE.BoxGeometry(.22,h,d),homeWall,w/2,h/2,0);
+  part(new THREE.BoxGeometry(w,h,.22),homeWall,0,h/2,-d/2);
+  // Split front wall leaves a real walk-through entrance.
+  part(new THREE.BoxGeometry(3.35,h,.22),homeWall,-2.825,h/2,d/2);
+  part(new THREE.BoxGeometry(3.35,h,.22),homeWall,2.825,h/2,d/2);
+  part(new THREE.BoxGeometry(w+.65,.38,d+.65),homeRoof,0,h+.18,0);
+  part(new THREE.BoxGeometry(1.7,.12,.12),homeWood,0,1.55,d/2+.08);
+  part(new THREE.BoxGeometry(1.7,.12,.12),homeWood,0,1.55,-d/2-.08);
+  // Windows, sofa, table, bed and warm indoor lighting.
+  for(const side of [-1,1])part(new THREE.BoxGeometry(.08,1.05,1.45),homeGlass,side*(w/2+.03),2.05,-1.25);
+  part(new THREE.BoxGeometry(2.5,.62,.9),homeWood,-1.55,.55,-1.45);
+  part(new THREE.BoxGeometry(2.5,.2,.9),homeTrim,-1.55,.94,-1.45);
+  part(new THREE.CylinderGeometry(.08,.08,.75,10),homeWood,1.35,.5,-.65);
+  part(new THREE.BoxGeometry(1.65,.12,1.15),homeTrim,1.35,.9,-.65);
+  part(new THREE.BoxGeometry(2.1,.35,2.2),homeWood,1.55,.42,-3.05);
+  part(new THREE.BoxGeometry(2.1,.18,2.2),homeTrim,1.55,.68,-3.05);
+  const lamp=new THREE.PointLight(0xffd39a,1.25,13,2);lamp.position.set(0,2.75,0);home.add(lamp);
+  home.position.set(hx,0,hz);scene.add(home);
+  // Only the walls block movement, so the doorway and room remain accessible.
+  solidColliders.push({minX:hx-w/2-.25,maxX:hx-w/2+.25,minZ:hz-d/2,maxZ:hz+d/2});
+  solidColliders.push({minX:hx+w/2-.25,maxX:hx+w/2+.25,minZ:hz-d/2,maxZ:hz+d/2});
+  solidColliders.push({minX:hx-w/2,maxX:hx+w/2,minZ:hz-d/2-.25,maxZ:hz-d/2+.25});
+  solidColliders.push({minX:hx-w/2,maxX:hx-1.1,minZ:hz+d/2-.25,maxZ:hz+d/2+.25});
+  solidColliders.push({minX:hx+1.1,maxX:hx+w/2,minZ:hz+d/2-.25,maxZ:hz+d/2+.25});
+  home.userData.homeIndex=idx;
+ });
  const blocks=[];
  for(let gx=-2;gx<=2;gx++)for(let gz=-2;gz<=2;gz++){if(Math.abs(gx)===1||Math.abs(gz)===1||(gx===0&&gz===0))continue;blocks.push([gx,gz])}
  let cursor=0;
@@ -457,14 +501,15 @@ function buildCity(){
   g.position.set(-50+i*24,.04,i%2?-32:32);g.rotation.y=Math.PI/2;Object.assign(g.userData,{speed:3+i%3,axis:"x",speedControl:0});scene.add(g);traffic.push(g);
  }
  }
-function addNameTag(group,label){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d");ctx.fillStyle="rgba(4,12,24,.78)";ctx.beginPath();ctx.roundRect(12,18,488,92,24);ctx.fill();ctx.strokeStyle="#f2d17b";ctx.lineWidth=5;ctx.stroke();ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.fillStyle="#fff3cf";ctx.fillText(String(label||"PLAYER").slice(0,22),256,78);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.position.y=2.35;sprite.scale.set(2.5,.62,1);group.add(sprite)}function spawnSingleWorld(){if(!scene||npcs.length)return;for(let i=0;i<7;i++){const n=character(0x8a9b6b);n.position.set((i%4-1.5)*5,0,Math.floor(i/4)*-7-8);n.userData.spawnPosition=n.position.clone();n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"CITY NPC "+(i+1));scene.add(n);npcs.push(n)}}function pulseNpc(){if(!hero||!npcs.length)return;const target=aimedNpc()||nearestNpcInAim();if(!target){el("notice").textContent="Aim toward a visible NPC";return}showBulletTracer(target);target.userData.hp=Math.max(0,(target.userData.hp??100)-10);if(target.userData.hp<=0){target.visible=false;target.userData.respawnAt=performance.now()+5000;el("notice").textContent="NPC tagged out · respawning in 5 seconds"}else el("notice").textContent="NPC hit · "+target.userData.hp+" HP remaining"}function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(scene?.userData?.lakeUniforms)scene.userData.lakeUniforms.uTime.value=now*.001;for(const n of npcs){
+function addNameTag(group,label){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d");ctx.fillStyle="rgba(4,12,24,.78)";ctx.beginPath();ctx.roundRect(12,18,488,92,24);ctx.fill();ctx.strokeStyle="#f2d17b";ctx.lineWidth=5;ctx.stroke();ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.fillStyle="#fff3cf";ctx.fillText(String(label||"PLAYER").slice(0,22),256,78);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.position.y=2.35;sprite.scale.set(2.5,.62,1);group.add(sprite)}function spawnSingleWorld(){if(!scene||npcs.length)return;for(let i=0;i<7;i++){const n=character(0x8a9b6b);n.position.set((i%4-1.5)*5,0,Math.floor(i/4)*-7-8);n.userData.spawnPosition=n.position.clone();n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"CITY NPC "+(i+1));scene.add(n);npcs.push(n)}}function spawnHouseNpcs(){if(!scene||!THREE)return;const homes=[[-54,-18],[54,-18],[-54,18],[54,18]];homes.forEach(([x,z],i)=>{for(let j=0;j<2;j++){const n=character(j?0x9b8068:0x7c9b78);n.position.set(x+(j?1.25:-1.25),0,z-.7);n.userData.spawnPosition=n.position.clone();n.userData.walkBounds={minX:x-3.2,maxX:x+3.2,minZ:z-3.1,maxZ:z+2.8};n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"HOME RESIDENT "+(i*2+j+1));scene.add(n);npcs.push(n)}})}
+function pulseNpc(){if(!hero||!npcs.length)return;const target=aimedNpc()||nearestNpcInAim();if(!target){el("notice").textContent="Aim toward a visible NPC";return}showBulletTracer(target);target.userData.hp=Math.max(0,(target.userData.hp??100)-10);if(target.userData.hp<=0){target.visible=false;target.userData.respawnAt=performance.now()+5000;el("notice").textContent="NPC tagged out · respawning in 5 seconds"}else el("notice").textContent="NPC hit · "+target.userData.hp+" HP remaining"}function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.05),now=performance.now();if(scene?.userData?.lakeUniforms)scene.userData.lakeUniforms.uTime.value=now*.001;for(const n of npcs){
  if(!n.visible&&n.userData.respawnAt&&now>=n.userData.respawnAt){n.position.copy(n.userData.spawnPosition);n.userData.hp=100;n.userData.respawnAt=0;n.userData.nextWalkAt=0;n.userData.walkTarget=null;n.visible=true}
  if(!n.visible)continue;
  // NPCs now patrol a small area around their own spawn point.
  if(!n.userData.walkTarget||now>=(n.userData.nextWalkAt||0)){
   if(n.userData.walkTarget&&now<(n.userData.nextWalkAt||0))continue;
   const a=Math.random()*Math.PI*2,d=3+Math.random()*8,sp=n.userData.spawnPosition;
-  n.userData.walkTarget={x:THREE.MathUtils.clamp(sp.x+Math.cos(a)*d,-18,18),z:THREE.MathUtils.clamp(sp.z+Math.sin(a)*d,-18,18)};
+  const bounds=n.userData.walkBounds||{minX:-18,maxX:18,minZ:-18,maxZ:18};n.userData.walkTarget={x:THREE.MathUtils.clamp(sp.x+Math.cos(a)*d,bounds.minX,bounds.maxX),z:THREE.MathUtils.clamp(sp.z+Math.sin(a)*d,bounds.minZ,bounds.maxZ)};
   n.userData.nextWalkAt=now+3500+Math.random()*4500;
  }
  const t=n.userData.walkTarget,dx=t.x-n.position.x,dz=t.z-n.position.z,dist=Math.hypot(dx,dz);
@@ -492,7 +537,7 @@ for(const actor of walkers){
  actor.position.y+=(Math.sin(phase*2)*.045*blend-actor.position.y)*Math.min(1,dt*10);
  actor.rotation.z=Math.sin(phase)*.045*blend;
  if(actor.userData.walkArms)actor.userData.walkArms.forEach((pivot,i)=>{pivot.rotation.x=Math.sin(phase+(i?Math.PI:0))*.72*blend});
- if(actor.userData.walkLegs)actor.userData.walkLegs.forEach((pivot,i)=>{pivot.rotation.x=Math.sin(phase+(i?Math.PI:0))*.82*blend});
+ if(actor.userData.walkLegs)actor.userData.walkLegs.forEach((leg)=>{const swing=Math.sin(phase+(leg.side===1?Math.PI:0));leg.hip.rotation.x=swing*.82*blend;leg.knee.rotation.x=Math.max(0,-swing)*.95*blend;leg.foot.rotation.x=-Math.max(0,swing)*.42*blend});
  if(actor.userData.weaponAnchor)actor.userData.weaponAnchor.rotation.x=Math.sin(phase)*.08*blend;
 }
 for(const car of traffic){if(car===drivingCar)continue;let nx=car.position.x,nz=car.position.z;if(car.userData.axis==="x"){nx+=car.userData.speed*dt;if(nx>76)nx=-76}else{nz+=car.userData.speed*dt;if(nz>76)nz=-76}if(canMoveCar(nx,nz,car,2.15)){car.position.x=nx;car.position.z=nz}for(const wheel of (car.userData.wheels||[]))wheel.rotation.x+=car.userData.speed*dt*2.5}if(hero){let x=stickX,z=stickY;if(keys.w||keys.ArrowUp)z--;if(keys.s||keys.ArrowDown)z++;if(keys.a||keys.ArrowLeft)x--;if(keys.d||keys.ArrowRight)x++;const n=Math.hypot(x,z)||1;x/=n;z/=n;const mx=x*Math.cos(yaw)+z*Math.sin(yaw),mz=-x*Math.sin(yaw)+z*Math.cos(yaw);if(drivingCar){drivingCar.userData.speedControl=Math.max(-8,Math.min(18,(drivingCar.userData.speedControl||0)+(-z)*16*dt));drivingCar.rotation.y+=(-x)*1.8*dt;const forward=new THREE.Vector3(Math.sin(drivingCar.rotation.y),0,Math.cos(drivingCar.rotation.y));const carNextX=drivingCar.position.x+forward.x*drivingCar.userData.speedControl*dt,carNextZ=drivingCar.position.z+forward.z*drivingCar.userData.speedControl*dt;if(canMoveCar(carNextX,drivingCar.position.z,drivingCar,2.15))drivingCar.position.x=carNextX;if(canMoveCar(drivingCar.position.x,carNextZ,drivingCar,2.15))drivingCar.position.z=carNextZ;for(const wheel of (drivingCar.userData.wheels||[]))wheel.rotation.x+=drivingCar.userData.speedControl*dt*2.5;hero.position.set(drivingCar.position.x,0,drivingCar.position.z);hero.rotation.y=drivingCar.rotation.y;el("driveBtn").textContent="EXIT CAR";}else{const nextX=hero.position.x+mx*5*dt,nextZ=hero.position.z+mz*5*dt;if(canOccupyPlayer(nextX,hero.position.z))hero.position.x=nextX;if(canOccupyPlayer(hero.position.x,nextZ))hero.position.z=nextZ;}if(flyEnabled){if(keys[" "]||keys.ArrowUp&&keys.shift)hero.position.y=Math.min(30,hero.position.y+5*dt);if(keys.Control||keys.c||keys.C)hero.position.y=Math.max(0,hero.position.y-5*dt)}else hero.position.y=0;if((x||z)&&!drivingCar)hero.rotation.y=Math.atan2(mx,mz);if(firstPerson){hero.visible=false;if(hero.userData.weaponAnchor)hero.userData.weaponAnchor.position.set(.50,.59,.08);camera.position.set(hero.position.x+Math.sin(yaw)*.08,hero.position.y+1.52,hero.position.z-Math.cos(yaw)*.08);camera.rotation.set(cameraPitch,yaw,0);if(fpWeapon)fpWeapon.visible=true}else{hero.visible=true;if(hero.userData.weaponAnchor)hero.userData.weaponAnchor.position.set(.50,.59,.08);if(fpWeapon)fpWeapon.visible=false;const orbitDistance=drivingCar?9:7,orbitHeight=(drivingCar?4.2:3.4)+Math.sin(cameraPitch)*orbitDistance,orbitHorizontal=Math.cos(cameraPitch)*orbitDistance;camera.position.lerp(new THREE.Vector3(hero.position.x+Math.sin(yaw)*orbitHorizontal,hero.position.y+orbitHeight,hero.position.z+Math.cos(yaw)*orbitHorizontal),.12);camera.lookAt(hero.position.x,hero.position.y+1,hero.position.z)}if(socket?.connected&&room&&performance.now()-lastMoveSent>(roomCapacity>=6?400:roomCapacity===5?333:roomCapacity===4?250:roomCapacity===3?200:125)){socket.emit("move",{x:hero.position.x,z:hero.position.z});lastMoveSent=performance.now()}if(hero.userData.punchArm){const attacking=performance.now()<(hero.userData.attackUntil||0);hero.userData.punchArm.rotation.x=THREE.MathUtils.lerp(hero.userData.punchArm.rotation.x,attacking?-1.65:0,.32)}for(const a of others.values()){if(a.userData.targetPosition){a.position.x=THREE.MathUtils.lerp(a.position.x,a.userData.targetPosition.x,.22);a.position.z=THREE.MathUtils.lerp(a.position.z,a.userData.targetPosition.z,.22)}if(a.userData.hitUntil&&performance.now()>a.userData.hitUntil){a.userData.hitUntil=0}}}
