@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071326"><title>REALITY X · Server Console</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#071326;color:#edf7ff;font:15px system-ui,Arial;min-height:100vh;padding:22px;background-image:radial-gradient(ellipse at top,#15375c,#071326 58%)}main{max-width:980px;margin:auto}.brand{font-weight:1000;letter-spacing:.16em;color:#71e5ff}.card{background:#0b1b31ee;border:1px solid #5fdcff66;border-radius:16px;padding:18px;margin:14px 0;box-shadow:0 12px 35px #0005}h1{font-size:clamp(25px,6vw,38px);margin:8px 0}h2{margin:0 0 12px;font-size:18px}p,.muted{color:#a9bfd5;font-size:13px}input,button{width:100%;padding:12px;margin:6px 0;border-radius:9px;border:1px solid #68cfea66;background:#10243d;color:white;font:inherit}button{cursor:pointer;background:linear-gradient(110deg,#087fa7,#5146b8);font-weight:800;border:1px solid #8deaff88}button.secondary{background:#243b58}button.danger{background:#91334b}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{padding:14px;background:#10243d;border-radius:12px}.stat strong{display:block;font-size:26px}.player{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #ffffff20}.player small{display:block;color:#a9bfd5;overflow-wrap:anywhere}.player button{width:auto;min-width:88px}.status{color:#7fffc1;font-size:13px;min-height:20px}.hidden{display:none!important}@media(max-width:560px){body{padding:14px}.stats{grid-template-columns:1fr 1fr}.player{grid-template-columns:1fr}.player button{width:100%}}
+</style></head><body><main>
+<div class="brand">REALITY X / SERVER CONSOLE</div><h1>Owner Admin Dashboard</h1><p>Private account management console. Only the primary Owner account can load player records or moderate accounts.</p>
+<section id="login" class="card"><h2>Owner sign in</h2><form id="loginForm"><input id="email" type="email" autocomplete="username" placeholder="Owner email" required><input id="password" type="password" autocomplete="current-password" placeholder="Password" required><button type="submit">SIGN IN</button></form><div id="loginMsg" class="status"></div></section>
+<section id="dashboard" class="hidden">
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Server overview</h2><button id="refresh" style="width:auto">REFRESH</button></div><div class="stats"><div class="stat"><span class="muted">Registered accounts</span><strong id="total">—</strong></div><div class="stat"><span class="muted">Banned accounts</span><strong id="banned">—</strong></div><div class="stat"><span class="muted">Unbanned accounts</span><strong id="active">—</strong></div></div><p>Online players: Not currently tracked by the account-management endpoint.</p></div>
+<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><h2>Player accounts</h2><button id="logout" class="secondary" style="width:auto">LOG OUT</button></div><div id="players">Loading accounts…</div><div id="status" class="status"></div></div>
+</section></main>
+<script type="module">
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2.57.0";
+const OWNER_ACCOUNT_ID="ea61e942-81d6-48cc-a8fe-7a405489c937";
+const supabase=createClient("https://ctfmtddkwxuinvdzeewi.supabase.co","sb_publishable_q9WYQBbmKy7ib_LpINCMTA_6tuvRhyv",{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+function msg(id,s){$(id).textContent=s}
+async function action(body){const {data,error}=await supabase.functions.invoke("game-control",{body});if(error)throw error;if(data?.error)throw Error(data.error);return data}
+function safe(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){
+ msg("status","Loading player accounts…");
+ try{const result=await action({action:"ownerPlayers"});const players=result.players||[];const banned=players.filter(p=>p.banned).length;
+ $("total").textContent=players.length;$("banned").textContent=banned;$("active").textContent=players.length-banned;
+ $("players").innerHTML=players.map(p=>'<div class="player"><div><strong>'+safe(p.name||"Player")+'</strong> · '+safe(p.role||"player")+'<small>ID: '+safe(p.id)+'</small><small>Status: '+(p.banned?'BANNED':'NOT BANNED')+(p.banned?' · Reason: '+safe(p.banReason||"No reason recorded"):"")+'</small></div>'+(p.role==="owner"?'<span class="muted">Protected owner</span>':p.banned?'<button data-action="unban" data-id="'+safe(p.id)+'">UNBAN</button>':'<button class="danger" data-action="ban" data-id="'+safe(p.id)+'">BAN</button>')+'</div>').join("")||'<p>No player accounts found.</p>';
+ msg("status","Account list updated.");
+ }catch(e){msg("status",e.message||"Could not load accounts.");}
+}
+async function checkSession(){
+ const {data:{session}}=await supabase.auth.getSession();
+ if(!session){$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");return}
+ const {data:profile,error}=await supabase.from("profiles").select("id,role").eq("id",session.user.id).maybeSingle();
+ if(error||session.user.id!==OWNER_ACCOUNT_ID||profile?.role!=="owner"){
+  await supabase.auth.signOut();$("login").classList.remove("hidden");$("dashboard").classList.add("hidden");msg("loginMsg","Access denied. This dashboard is restricted to the primary Owner account.");return
+ }
+ $("login").classList.add("hidden");$("dashboard").classList.remove("hidden");await load();
+}
+$("loginForm").addEventListener("submit",async e=>{e.preventDefault();msg("loginMsg","Signing in…");try{const {error}=await supabase.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});if(error)throw error;await checkSession()}catch(err){msg("loginMsg",err.message||"Sign-in failed.")}});
+$("refresh").onclick=load;
+$("logout").onclick=async()=>{await supabase.auth.signOut();location.reload()};
+$("players").addEventListener("click",async e=>{const b=e.target.closest("button[data-action]");if(!b)return;const id=b.dataset.id,kind=b.dataset.action;try{b.disabled=true;if(kind==="ban"){const reason=prompt("Enter a reason for this account ban (at least 3 characters):");if(reason===null){b.disabled=false;return}await action({action:"ban",userId:id,reason})}else{if(!confirm("Unban this account?")){b.disabled=false;return}await action({action:"unban",userId:id})}await load()}catch(err){msg("status",err.message||"Moderation action failed.");b.disabled=false}});
+supabase.auth.onAuthStateChange(()=>{});
+checkSession();
+</script></body></html>
