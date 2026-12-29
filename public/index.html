@@ -160,7 +160,7 @@ mesh(arm,new THREE.SphereGeometry(.105,12,10),dark,side*.07,-.43,0);
 const fore=new THREE.Group();fore.position.set(side*.07,-.43,0);arm.add(fore);weaponArms.push({shoulder:arm,elbow:fore,side});
 const foreMesh=mesh(fore,new THREE.CapsuleGeometry(.095,.32,7,12),dark,0,-.19,.015,side*.04);
 mesh(fore,new THREE.BoxGeometry(.17,.16,.13),trim,0,-.21,.035);mesh(fore,new THREE.SphereGeometry(.095,12,10),skin,side*.01,-.39,.035);
-if(side===1){g.userData.punchArm=foreMesh;const handScanner=createHandScanner();handScanner.position.set(0,-.37,.14);handScanner.rotation.x=-.22;handScanner.scale.setScalar(.82);fore.add(handScanner)}
+if(side===1){g.userData.punchArm=fore;const handScanner=createHandScanner();handScanner.position.set(0,-.39,.12);handScanner.rotation.set(-.12,0,0);handScanner.scale.setScalar(.78);fore.add(handScanner)}
 const hip=new THREE.Group();hip.position.set(side*.16,.49,0);g.add(hip);
 mesh(hip,new THREE.CapsuleGeometry(.135,.34,7,12),dark,0,-.19,0);
 mesh(hip,new THREE.BoxGeometry(.12,.18,.035),glow,0,-.24,.14);
