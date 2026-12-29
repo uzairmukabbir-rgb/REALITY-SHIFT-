@@ -18,6 +18,11 @@ Deno.serve(async(req:Request)=>{
  if(profile.banned)return json({error:"Account banned",banReason:profile.ban_reason},403);
  let body:Record<string,unknown>;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
  const action=String(body.action||"");
+ const ownerControlActions=["ownerOverview","ownerPlayers","ban","unban","promoteOwner","revokeOwner","deleteAccount","setShutdown","sendBroadcast"];
+ const {data:globalControl,error:globalControlError}=await admin.from("app_control").select("is_shutdown,shutdown_message").eq("id",true).maybeSingle();
+ if(globalControlError)return json({error:"Could not verify server status"},503);
+ if(globalControl?.is_shutdown&&!ownerControlActions.includes(action))return json({error:globalControl.shutdown_message||"Server has been shut down.",shutdown:true},503);
+
  if(action==="leaveRoom"){
   const roomId=String(body.roomId||"");
   if(roomId)await admin.from("room_members").delete().eq("room_id",roomId).eq("user_id",user.id);
@@ -66,8 +71,22 @@ Deno.serve(async(req:Request)=>{
   const roomCards=rooms.map((room:any)=>({id:room.id,capacity:room.capacity,members:members.filter((m:any)=>m.room_id===room.id).map((m:any)=>({name:names.get(m.user_id)||"Player",team:m.team}))}));
   return json({ok:true,backend:"online",generatedAt:new Date().toISOString(),stats:{accounts:profiles.length,banned:profiles.filter((p:any)=>p.banned).length,owners:profiles.filter((p:any)=>p.role==="owner").length,admins:profiles.filter((p:any)=>p.role==="admin").length,rooms:rooms.length,roomMemberships:members.length},rooms:roomCards});
  }
- if(action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"||action==="deleteAccount"){
+ if(action==="ownerOverview"||action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"||action==="deleteAccount"||action==="setShutdown"||action==="sendBroadcast"){
   if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can use these controls"},403);
+  if(action==="setShutdown"){
+   const enabled=body.enabled===true;
+   const message=String(body.message||"Server has been shut down.").trim().slice(0,180)||"Server has been shut down.";
+   const {error}=await admin.from("app_control").update({is_shutdown:enabled,shutdown_message:message,updated_at:new Date().toISOString()}).eq("id",true);
+   if(error)return json({error:"Could not update app status"},500);
+   return json({ok:true,isShutdown:enabled,message});
+  }
+  if(action==="sendBroadcast"){
+   const message=String(body.message||"").trim().slice(0,300);
+   if(!message)return json({error:"Write a broadcast message first"},400);
+   const {error}=await admin.from("app_control").update({broadcast_id:crypto.randomUUID(),broadcast_message:message,broadcast_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq("id",true);
+   if(error)return json({error:"Could not send broadcast"},500);
+   return json({ok:true,message});
+  }
   if(action==="ownerPlayers"){
    const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at").order("created_at");
    if(error)return json({error:"Could not load players"},500);
