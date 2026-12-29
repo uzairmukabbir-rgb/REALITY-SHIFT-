@@ -326,10 +326,10 @@ function buildCity(){
  // REALITY X visual overhaul: landmark buildings placed directly around the normal play area.
  // These replace the empty-looking central view with a dense, illuminated city street canyon.
  const landmarkShells=[
-  {x:-19,z:-19,w:8.4,d:8.4,h:27,c:0x263d50,accent:0x26d9ff},
-  {x:19,z:-19,w:8.4,d:8.4,h:23,c:0x3a304d,accent:0xc16bff},
-  {x:-19,z:19,w:8.4,d:8.4,h:21,c:0x34464c,accent:0x48e0b0},
-  {x:19,z:19,w:8.4,d:8.4,h:29,c:0x4a3940,accent:0xffbd66}
+  {x:-44,z:-44,w:8.4,d:8.4,h:27,c:0x263d50,accent:0x26d9ff},
+  {x:44,z:-44,w:8.4,d:8.4,h:23,c:0x3a304d,accent:0xc16bff},
+  {x:-44,z:44,w:8.4,d:8.4,h:21,c:0x34464c,accent:0x48e0b0},
+  {x:44,z:44,w:8.4,d:8.4,h:29,c:0x4a3940,accent:0xffbd66}
  ];
  const towerGlass=new THREE.MeshPhysicalMaterial({color:0x163448,metalness:.48,roughness:.16,clearcoat:1,clearcoatRoughness:.08,emissive:0x092235,emissiveIntensity:.42});
  const towerFrame=new THREE.MeshStandardMaterial({color:0x9aabb8,metalness:.78,roughness:.28});
@@ -498,7 +498,28 @@ function buildCity(){
   const grille=new THREE.Mesh(new THREE.BoxGeometry(.72,.22,.045),windowTrim);grille.position.set(0,.57,1.94);g.add(grille);for(let bar=0;bar<5;bar++){const slat=new THREE.Mesh(new THREE.BoxGeometry(.64,.018,.055),chrome);slat.position.set(0,.49+bar*.04,1.975);g.add(slat)}const lowerIntake=new THREE.Mesh(new THREE.BoxGeometry(.92,.09,.06),trimDark);lowerIntake.position.set(0,.39,1.98);g.add(lowerIntake);
   const rimMat=new THREE.MeshStandardMaterial({color:0x9ca8b1,metalness:.9,roughness:.25});
   for(const sx of [-1,1])for(const sz of [-1,1]){const wheel=new THREE.Group();const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,24),rubber);tire.rotation.z=Math.PI/2;wheel.add(tire);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.235,.235,.25,20),rimMat);rim.rotation.z=Math.PI/2;wheel.add(rim);const outer=new THREE.Mesh(new THREE.TorusGeometry(.205,.025,8,24),chrome);outer.rotation.y=Math.PI/2;wheel.add(outer);const hub=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.27,16),windowTrim);hub.rotation.z=Math.PI/2;wheel.add(hub);for(let spoke=0;spoke<8;spoke++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.035,.19,.035),chrome);bar.position.set(0,Math.cos(spoke*Math.PI/4)*.12,Math.sin(spoke*Math.PI/4)*.12);bar.rotation.x=spoke*Math.PI/4;wheel.add(bar)}wheel.position.set(sx*1.02,.36,sz*1.25);g.add(wheel);if(!g.userData.wheels)g.userData.wheels=[];g.userData.wheels.push(wheel)}
-  g.position.set(-50+i*24,.04,i%2?-32:32);g.rotation.y=Math.PI/2;Object.assign(g.userData,{speed:3+i%3,axis:"x",speedControl:0});scene.add(g);traffic.push(g);
+  // Realistic exterior detailing: wheel-arch flares, sculpted side panels and light housings.
+  const archMat=new THREE.MeshStandardMaterial({color:0x18212a,metalness:.58,roughness:.36});
+  const glassEdge=new THREE.MeshStandardMaterial({color:0x182b39,metalness:.72,roughness:.22});
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+   const arch=new THREE.Mesh(new THREE.TorusGeometry(.405,.065,10,28),archMat);arch.rotation.y=Math.PI/2;arch.position.set(sx*.99,.39,sz*1.25);g.add(arch);
+   const hubCap=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.285,20),chrome);hubCap.rotation.z=Math.PI/2;hubCap.position.set(sx*1.17,.36,sz*1.25);g.add(hubCap);
+  }
+  for(const sx of [-1,1]){
+   const sculpt=new THREE.Mesh(new THREE.BoxGeometry(.055,.28,2.1),paint);sculpt.position.set(sx*1.005,.66,-.12);g.add(sculpt);
+   const sill=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,2.35),glassEdge);sill.position.set(sx*.96,.34,-.12);g.add(sill);
+   const mirrorGlass=new THREE.Mesh(new THREE.BoxGeometry(.13,.09,.19),chrome);mirrorGlass.position.set(sx*1.28,1.12,.22);g.add(mirrorGlass);
+  }
+  const hoodCreaseMat=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.35,roughness:.32});
+  for(const sx of [-1,1]){const crease=new THREE.Mesh(new THREE.BoxGeometry(.025,.018,.88),hoodCreaseMat);crease.position.set(sx*.62,1.025,1.23);g.add(crease)}
+  const frontIntake=new THREE.Mesh(new THREE.BoxGeometry(.9,.19,.045),archMat);frontIntake.position.set(0,.48,1.965);g.add(frontIntake);
+  for(const sx of [-1,1]){
+   const fog=new THREE.Mesh(new THREE.CircleGeometry(.075,18),lamps);fog.position.set(sx*.78,.48,1.975);g.add(fog);
+   const brake=new THREE.Mesh(new THREE.BoxGeometry(.4,.12,.065),rearLamp);brake.position.set(sx*.66,.62,-1.955);g.add(brake);
+  }
+  const frontGlow=new THREE.PointLight(0xffe2b2,.35,7,2);frontGlow.position.set(0,.8,2.05);g.add(frontGlow);
+  const rearGlow=new THREE.PointLight(0xff2638,.16,3,2);rearGlow.position.set(0,.72,-2.02);g.add(rearGlow);
+ g.position.set(-50+i*24,.04,i%2?-32:32);g.rotation.y=Math.PI/2;Object.assign(g.userData,{speed:3+i%3,axis:"x",speedControl:0});scene.add(g);traffic.push(g);
  }
  }
 function addNameTag(group,label){const canvas=document.createElement("canvas");canvas.width=512;canvas.height=128;const ctx=canvas.getContext("2d");ctx.fillStyle="rgba(4,12,24,.78)";ctx.beginPath();ctx.roundRect(12,18,488,92,24);ctx.fill();ctx.strokeStyle="#f2d17b";ctx.lineWidth=5;ctx.stroke();ctx.font="bold 42px Arial";ctx.textAlign="center";ctx.fillStyle="#fff3cf";ctx.fillText(String(label||"PLAYER").slice(0,22),256,78);const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));sprite.position.y=2.35;sprite.scale.set(2.5,.62,1);group.add(sprite)}function spawnSingleWorld(){if(!scene||npcs.length)return;for(let i=0;i<7;i++){const n=character(0x8a9b6b);n.position.set((i%4-1.5)*5,0,Math.floor(i/4)*-7-8);n.userData.spawnPosition=n.position.clone();n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"CITY NPC "+(i+1));scene.add(n);npcs.push(n)}}function spawnHouseNpcs(){if(!scene||!THREE)return;const homes=[[-70,-70],[70,-70],[-70,70],[70,70]];homes.forEach(([x,z],i)=>{for(let j=0;j<2;j++){const n=character(j?0x9b8068:0x7c9b78);n.position.set(x+(j?1.25:-1.25),0,z-.7);n.userData.spawnPosition=n.position.clone();n.userData.walkBounds={minX:x-3.2,maxX:x+3.2,minZ:z-3.1,maxZ:z+2.8};n.userData.hp=100;n.userData.respawnAt=0;n.userData.isNpc=true;addNameTag(n,"HOME RESIDENT "+(i*2+j+1));scene.add(n);npcs.push(n)}})}
@@ -536,7 +557,7 @@ for(const actor of walkers){
  actor.userData.gaitBlend=blend;
  actor.position.y+=(Math.sin(phase*2)*.045*blend-actor.position.y)*Math.min(1,dt*10);
  actor.rotation.z=Math.sin(phase)*.045*blend;
- if(actor.userData.weaponArms&&actor.userData.currentWeapon&&actor.userData.currentWeapon!=="OWNER BAN HAMMER"){actor.userData.weaponArms.forEach(({shoulder,elbow,side})=>{shoulder.rotation.x=THREE.MathUtils.lerp(shoulder.rotation.x,-.88+Math.sin(phase+(side>0?0:Math.PI))*.10*blend,.22);shoulder.rotation.z=THREE.MathUtils.lerp(shoulder.rotation.z,-side*.32+Math.sin(phase+(side>0?0:Math.PI))*.045*blend,.22);elbow.rotation.x=THREE.MathUtils.lerp(elbow.rotation.x,-.48+Math.cos(phase+(side>0?0:Math.PI))*.07*blend,.22)});}else if(actor.userData.walkArms){actor.userData.walkArms.forEach((pivot,i)=>{pivot.rotation.x=Math.sin(phase+(i?Math.PI:0))*.72*blend;pivot.rotation.z=THREE.MathUtils.lerp(pivot.rotation.z,0,.22)});if(actor.userData.weaponArms)actor.userData.weaponArms.forEach(({elbow})=>{elbow.rotation.x=THREE.MathUtils.lerp(elbow.rotation.x,0,.22)})}
+ if(actor.userData.weaponArms&&actor.userData.currentWeapon&&actor.userData.currentWeapon!=="OWNER BAN HAMMER"){actor.userData.weaponArms.forEach(({shoulder,elbow,side})=>{shoulder.rotation.x=THREE.MathUtils.lerp(shoulder.rotation.x,-.92+Math.sin(phase+(side>0?0:Math.PI))*.30*blend,.28);shoulder.rotation.z=THREE.MathUtils.lerp(shoulder.rotation.z,-side*.32+Math.sin(phase+(side>0?0:Math.PI))*.11*blend,.28);elbow.rotation.x=THREE.MathUtils.lerp(elbow.rotation.x,-.52+Math.cos(phase+(side>0?0:Math.PI))*.16*blend,.28)});}else if(actor.userData.walkArms){actor.userData.walkArms.forEach((pivot,i)=>{pivot.rotation.x=Math.sin(phase+(i?Math.PI:0))*.72*blend;pivot.rotation.z=THREE.MathUtils.lerp(pivot.rotation.z,0,.22)});if(actor.userData.weaponArms)actor.userData.weaponArms.forEach(({elbow})=>{elbow.rotation.x=THREE.MathUtils.lerp(elbow.rotation.x,0,.22)})}
  if(actor.userData.walkLegs)actor.userData.walkLegs.forEach((leg)=>{const swing=Math.sin(phase+(leg.side===1?Math.PI:0));leg.hip.rotation.x=swing*.82*blend;leg.knee.rotation.x=Math.max(0,-swing)*.95*blend;leg.foot.rotation.x=-Math.max(0,swing)*.42*blend});
  if(actor.userData.weaponAnchor){actor.userData.weaponAnchor.rotation.x=Math.sin(phase)*.08*blend;actor.userData.weaponAnchor.position.y=(actor.userData.currentWeapon&&actor.userData.currentWeapon!=="OWNER BAN HAMMER"?1.02:.59)+Math.sin(phase*2)*.025*blend;}
 }
