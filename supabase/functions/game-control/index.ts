@@ -80,6 +80,11 @@ Deno.serve(async(req:Request)=>{
    if(error)return json({error:"Could not update app status"},500);
    return json({ok:true,isShutdown:enabled,message});
   }
+  if(action==="endBroadcast"){
+   const {error}=await admin.from("app_control").update({broadcast_id:null,broadcast_message:null,broadcast_at:null,updated_at:new Date().toISOString()}).eq("id",true);
+   if(error)return json({error:"Could not end broadcast"},500);
+   return json({ok:true,ended:true});
+  }
   if(action==="sendBroadcast"){
    const message=String(body.message||"").trim().slice(0,300);
    if(!message)return json({error:"Write a broadcast message first"},400);
