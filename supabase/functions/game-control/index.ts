@@ -108,7 +108,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="adminPlayers"){
    const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason").eq("role","player").order("created_at");
    if(error)return json({error:"Could not load players"},500);
-   return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason}))});
+   return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason,admin_permissions:p.admin_permissions||{}}))});
   }
   if(action==="ownerPlayers"){
    const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at,admin_permissions").order("created_at");
