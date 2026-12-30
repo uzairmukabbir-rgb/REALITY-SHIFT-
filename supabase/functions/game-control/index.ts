@@ -18,7 +18,7 @@ Deno.serve(async(req:Request)=>{
  if(profile.banned)return json({error:"Account banned",banReason:profile.ban_reason},403);
  let body:Record<string,unknown>;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
  const action=String(body.action||"");
- const ownerControlActions=["ownerOverview","ownerPlayers","ban","unban","promoteOwner","revokeOwner","deleteAccount","setShutdown","sendBroadcast"];
+ const ownerControlActions=["ownerOverview","ownerPlayers","ban","unban","promoteOwner","revokeOwner","deleteAccount","setShutdown","sendBroadcast","endBroadcast"];
  const {data:globalControl,error:globalControlError}=await admin.from("app_control").select("is_shutdown,shutdown_message").eq("id",true).maybeSingle();
  if(globalControlError)return json({error:"Could not verify server status"},503);
  if(globalControl?.is_shutdown&&!ownerControlActions.includes(action))return json({error:globalControl.shutdown_message||"Server has been shut down.",shutdown:true},503);
@@ -125,6 +125,18 @@ Deno.serve(async(req:Request)=>{
    await new Promise<void>((resolve)=>{const timeout=setTimeout(()=>resolve(),1200);channel.subscribe(async(status)=>{if(status==="SUBSCRIBED"){clearTimeout(timeout);try{await channel.send({type:"broadcast",event:"deleted",payload:{}})}finally{resolve()}}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){clearTimeout(timeout);resolve()}})});
    await admin.removeChannel(channel);
    return json({ok:true,deleted:true});
+  }
+  if(action==="promoteAdmin"||action==="demoteAdmin"){
+   if(targetId===OWNER_ACCOUNT_ID)return json({error:"The Primary Owner account is protected"},403);
+   const {data:target,error:targetError}=await admin.from("profiles").select("id,role").eq("id",targetId).maybeSingle();
+   if(targetError||!target)return json({error:"Player not found"},404);
+   if(target.role==="owner")return json({error:"Remove Owner permissions first before changing this account's Admin role"},403);
+   const nextRole=action==="promoteAdmin"?"admin":"player";
+   if(action==="demoteAdmin"&&target.role!=="admin")return json({error:"This account is not an Admin"},400);
+   if(action==="promoteAdmin"&&target.role==="admin")return json({ok:true,role:"admin"});
+   const {error}=await admin.from("profiles").update({role:nextRole}).eq("id",targetId);
+   if(error)return json({error:action==="promoteAdmin"?"Could not grant Admin permissions":"Could not remove Admin permissions"},500);
+   return json({ok:true,role:nextRole});
   }
   if(action==="promoteOwner"||action==="revokeOwner"){
    const {data:target,error:targetError}=await admin.from("profiles").select("id,role").eq("id",targetId).maybeSingle();
