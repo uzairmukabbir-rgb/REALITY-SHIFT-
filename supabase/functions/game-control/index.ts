@@ -18,7 +18,7 @@ Deno.serve(async(req:Request)=>{
  if(profile.banned)return json({error:"Account banned",banReason:profile.ban_reason},403);
  let body:Record<string,unknown>;try{body=await req.json()}catch{return json({error:"Invalid JSON"},400)}
  const action=String(body.action||"");
- const ownerControlActions=["ownerOverview","ownerPlayers","ban","unban","promoteOwner","revokeOwner","deleteAccount","setShutdown","sendBroadcast","endBroadcast","promoteAdmin","demoteAdmin"];
+ const ownerControlActions=["ownerOverview","ownerPlayers","adminPlayers","ban","unban","promoteOwner","revokeOwner","deleteAccount","setShutdown","sendBroadcast","endBroadcast","promoteAdmin","demoteAdmin","setAdminPermissions"];
  const {data:globalControl,error:globalControlError}=await admin.from("app_control").select("is_shutdown,shutdown_message").eq("id",true).maybeSingle();
  if(globalControlError)return json({error:"Could not verify server status"},503);
  if(globalControl?.is_shutdown&&!ownerControlActions.includes(action))return json({error:globalControl.shutdown_message||"Server has been shut down.",shutdown:true},503);
@@ -71,8 +71,11 @@ Deno.serve(async(req:Request)=>{
   const roomCards=rooms.map((room:any)=>({id:room.id,capacity:room.capacity,members:members.filter((m:any)=>m.room_id===room.id).map((m:any)=>({name:names.get(m.user_id)||"Player",team:m.team}))}));
   return json({ok:true,backend:"online",generatedAt:new Date().toISOString(),stats:{accounts:profiles.length,banned:profiles.filter((p:any)=>p.banned).length,owners:profiles.filter((p:any)=>p.role==="owner").length,admins:profiles.filter((p:any)=>p.role==="admin").length,rooms:rooms.length,roomMemberships:members.length},rooms:roomCards});
  }
- if(action==="ownerOverview"||action==="ownerPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"||action==="deleteAccount"||action==="setShutdown"||action==="sendBroadcast"||action==="endBroadcast"||action==="promoteAdmin"||action==="demoteAdmin"){
-  if(profile.role!=="owner"||user.id!==OWNER_ACCOUNT_ID)return json({error:"Only the primary Owner account can use these controls"},403);
+ if(action==="ownerOverview"||action==="ownerPlayers"||action==="adminPlayers"||action==="ban"||action==="unban"||action==="promoteOwner"||action==="revokeOwner"||action==="deleteAccount"||action==="setShutdown"||action==="sendBroadcast"||action==="endBroadcast"||action==="promoteAdmin"||action==="demoteAdmin"||action==="setAdminPermissions"){
+  const isPrimaryOwner=profile.role==="owner"&&user.id===OWNER_ACCOUNT_ID;
+  const permissionForAction:Record<string,string>={adminPlayers:"viewPlayers",ban:"banPlayers",unban:"unbanPlayers",deleteAccount:"deleteAccounts",sendBroadcast:"broadcast",endBroadcast:"broadcast",setShutdown:"shutdownApp"};
+  if(action==="setAdminPermissions"&&!isPrimaryOwner)return json({error:"Only the Primary Owner can change Admin permissions"},403);
+  if(!isPrimaryOwner){const needed=permissionForAction[action];if(profile.role!=="admin"||!needed||(profile.admin_permissions as Record<string,unknown>|null)?.[needed]!==true)return json({error:"Your Admin account does not have permission for this action"},403);}
   if(action==="setShutdown"){
    const enabled=body.enabled===true;
    const message=String(body.message||"Server has been shut down.").trim().slice(0,180)||"Server has been shut down.";
@@ -92,14 +95,30 @@ Deno.serve(async(req:Request)=>{
    if(error)return json({error:"Could not send broadcast"},500);
    return json({ok:true,message});
   }
+  if(action==="setAdminPermissions"){
+   const targetId=String(body.userId||"");
+   const {data:target,error:targetError}=await admin.from("profiles").select("id,role").eq("id",targetId).maybeSingle();
+   if(targetError||!target||target.role!=="admin"||targetId===OWNER_ACCOUNT_ID)return json({error:"Choose an Admin account"},400);
+   const supplied=(body.permissions&&typeof body.permissions==="object"?body.permissions:{}) as Record<string,unknown>;
+   const permissions={viewPlayers:supplied.viewPlayers===true,banPlayers:supplied.banPlayers===true,unbanPlayers:supplied.unbanPlayers===true,deleteAccounts:supplied.deleteAccounts===true,broadcast:supplied.broadcast===true,shutdownApp:supplied.shutdownApp===true};
+   const {error}=await admin.from("profiles").update({admin_permissions:permissions}).eq("id",targetId);
+   if(error)return json({error:"Could not save Admin permissions"},500);
+   return json({ok:true,permissions});
+  }
+  if(action==="adminPlayers"){
+   const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason").eq("role","player").order("created_at");
+   if(error)return json({error:"Could not load players"},500);
+   return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason}))});
+  }
   if(action==="ownerPlayers"){
-   const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at").order("created_at");
+   const {data,error}=await admin.from("profiles").select("id,display_name,role,banned,ban_reason,created_at,admin_permissions").order("created_at");
    if(error)return json({error:"Could not load players"},500);
    return json({players:data.map((p:any)=>({id:p.id,name:p.display_name,role:p.role,banned:p.banned,banReason:p.ban_reason}))});
   }
   const targetId=String(body.userId||"");if(!targetId)return json({error:"Player ID required"},400);
   if(action==="deleteAccount"){
    if(targetId===OWNER_ACCOUNT_ID)return json({error:"The Primary Owner account is protected"},403);
+   if(profile.role==="admin"){const {data:targetRole}=await admin.from("profiles").select("role").eq("id",targetId).maybeSingle();if(targetRole?.role!=="player")return json({error:"Admins can only delete normal Player accounts"},403);}
    const {data:authTarget,error:authTargetError}=await admin.auth.admin.getUserById(targetId);
    const targetEmail=authTarget?.user?.email;
    if(authTargetError||!targetEmail)return json({error:"Account not found"},404);
@@ -155,6 +174,7 @@ Deno.serve(async(req:Request)=>{
   if(action==="ban"){
    const reason=String(body.reason||"").trim().slice(0,250);if(reason.length<3)return json({error:"Enter a ban reason (at least 3 characters)"},400);
    const {data:target}=await admin.from("profiles").select("role").eq("id",targetId).maybeSingle();
+   if(profile.role==="admin"&&target?.role!=="player")return json({error:"Admins can only moderate normal Player accounts"},403);
    if(!target||target.role==="owner"||targetId===OWNER_ACCOUNT_ID)return json({error:"Player not found or protected"},404);
    const {error}=await admin.from("profiles").update({banned:true,ban_reason:reason}).eq("id",targetId);
    if(error)return json({error:"Ban failed"},500);
@@ -164,6 +184,7 @@ Deno.serve(async(req:Request)=>{
    await admin.removeChannel(channel);
    return json({ok:true,banReason:reason});
   }
+  if(action==="unban"&&profile.role==="admin"){const {data:target}=await admin.from("profiles").select("role").eq("id",targetId).maybeSingle();if(target?.role!=="player")return json({error:"Admins can only moderate normal Player accounts"},403);}
   const {error}=await admin.from("profiles").update({banned:false,ban_reason:""}).eq("id",targetId);
   if(error)return json({error:"Unban failed"},500);return json({ok:true});
  }
