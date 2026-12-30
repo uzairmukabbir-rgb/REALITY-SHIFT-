@@ -153,7 +153,7 @@ Deno.serve(async(req:Request)=>{
    const nextRole=action==="promoteAdmin"?"admin":"player";
    if(action==="demoteAdmin"&&target.role!=="admin")return json({error:"This account is not an Admin"},400);
    if(action==="promoteAdmin"&&target.role==="admin")return json({ok:true,role:"admin"});
-   const {error}=await admin.from("profiles").update({role:nextRole}).eq("id",targetId);
+   const {error}=await admin.from("profiles").update({role:nextRole,admin_permissions:{}}).eq("id",targetId);
    if(error)return json({error:action==="promoteAdmin"?"Could not grant Admin permissions":"Could not remove Admin permissions"},500);
    return json({ok:true,role:nextRole});
   }
